@@ -43,6 +43,8 @@ Antes de comparar, o programa confere no relatório se a seção e os solos são
 * Terreno quebrado: envoltória das pressões de cada reta do terreno prolongada até o muro. Com trecho mais íngreme que φ ou
   descida depois de subida, o GEO5 dá até 5 % menos que essa regra; o cálculo manual fica a favor da segurança.
 * Com sobrecarga, a reta do terreno que manda na envoltória é escolhida só pelo empuxo do solo.
+* Talude, berma e um segundo talude mais suave, com o terreno já subindo no topo: a tensão do solo vai em linha reta do início da
+  faixa da berma ao fim da faixa do segundo talude, e a sobrecarga usa o Ka deste. Com taludes iguais vale a envoltória.
 * Talão com terreno quebrado: o ângulo do plano da cunha sai da fórmula da ajuda com um β equivalente, o da reta que vai do
   terreno junto ao muro até o ponto em que o raio a 45° + φ/2, saindo do canto do talão, encontra o terreno. Deduzido de 7
   relatórios (terreno subindo e descendo); o peso da cunha bate em 0,01 kN/m. A coesão não muda esse ângulo (1 caso, c = 5 kPa).

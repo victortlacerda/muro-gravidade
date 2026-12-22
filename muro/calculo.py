@@ -151,7 +151,9 @@ def cunha(c, s, at, canto):
     if xb - xa <= 1e-9 or zb <= at.z_terreno(xb) + 1e-9:      # sem saliência ou acima do terreno
         return None
     cm = camada(at.cams, zb - 1e-6)
-    th = angulo_cunha(math.radians(cm["phi"]), at.beta)      # se há cunha ou não, o GEO5 decide com o terreno junto ao muro
+    phi = math.radians(cm["phi"])
+    th = min(angulo_cunha(phi, at.beta), angulo_cunha(phi, beta_equivalente(at, phi, xb, zb)))
+    # o GEO5 decide se há cunha com o terreno junto ao muro (1 caso); o plano adotado também não pode entrar no muro
     if math.atan2(zb - za, xb - xa) >= th - 1e-9:
         return None
     x, zt = tz[canto]
@@ -300,8 +302,39 @@ def pressoes(c, at, seg):
                             "delta": math.degrees(delta), "beta": math.degrees(m[5]), "zt0": m[4], "Ka": m[0], "Kac": m[1],
                             "sz0": em(m, t0, 2), "sz1": em(m, t1, 2), "p0": pa, "p1": pb, "P": P,
                             "Fx": P * math.cos(alfa + delta), "Fz": P * math.sin(alfa + delta),
-                            "x": x0 + (zc - z0) * (x1 - x0) / (z1 - z0), "z": zc, "Pq": m[0] * c["q"] * (zb - za) if P > 0 else 0.0})
+                            "x": x0 + (zc - z0) * (x1 - x0) / (z1 - z0), "z": zc, "Pq": m[0] * c["q"] * (zb - za) if P > 0 else 0.0,
+                            "reta": (im, m[6], m[5], (x0, z0, cm["nome"]))})
+    if at.trechos[at.trecho(xp)][2] > 0 and not at.degraus:
+        ligar_bermas(out, c["q"], math.atan(at.trechos[at.trecho(xp)][2]))
+    for t in out:
+        del t["reta"]
     return out
+
+
+def ligar_bermas(out, q, b0):
+    """Talude, berma e um segundo talude mais suave, com o terreno já subindo no topo do muro (b0): do início da faixa em que
+    manda a berma ao fim da faixa em que manda o segundo talude, a tensão do solo é uma linha reta, e a sobrecarga fica com o
+    Ka desse talude. Não está na ajuda do GEO5; medido em 2 muros aqui e 3 no de gabião. Com os dois taludes iguais o GEO5
+    segue a envoltória comum."""
+    faixas = []
+    for t in out:
+        if faixas and faixas[-1][0]["reta"] == t["reta"]:
+            faixas[-1].append(t)
+        else:
+            faixas.append([t])
+    for f, g in zip(faixas, faixas[1:]):
+        (i, modo, _, onde), (j, modo2, b, onde2) = f[0]["reta"], g[0]["reta"]
+        if not (i > 0 and modo == "min" and j > i and modo2 == "max" and b < b0 - 1e-6 and onde == onde2):
+            continue
+        a, z2, kq = f[0]["z0"], g[-1]["z1"], g[0]["Ka"] * q
+        pa, pb = max(f[0]["p0"] - f[0]["Ka"] * q, 0.0), max(g[-1]["p1"] - kq, 0.0)
+        for t in f + g:
+            z0, z1 = t["z0"], t["z1"]
+            p0, p1 = (kq + pa + (pb - pa) * (z - a) / (z2 - a) for z in (z0, z1))
+            P, ang = (p0 + p1) / 2 * (z1 - z0), math.radians(t["alfa"] + t["delta"])
+            z = z0 + (z1 - z0) * (p0 + 2 * p1) / (3 * (p0 + p1))
+            t.update(p0=p0, p1=p1, P=P, Fx=P * math.cos(ang), Fz=P * math.sin(ang), Pq=kq * (z1 - z0),
+                     x=t["x"] + (z - t["z"]) * math.tan(math.radians(t["alfa"])), z=z)
 
 
 
