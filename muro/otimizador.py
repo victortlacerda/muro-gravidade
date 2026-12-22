@@ -1,13 +1,13 @@
-"""Busca de seções: varre k5, k6 e s1 nas faixas que o usuário informou e devolve as que passam em tudo, da menor
+"""Busca de seções: varre as dimensões da forma escolhida nas faixas que o usuário informou (sem faixa, a dimensão fica fixa) e devolve as que passam em tudo, da menor
 para a maior área de seção. A estabilidade global (mais demorada) é conferida só nas primeiras, nessa ordem."""
 from __future__ import annotations
 
-import copy
+import itertools
+import math
 
-from . import calculo, estabilidade
+from . import calculo, estabilidade, formas
 from .caso import ErroCaso, _num, normalizar
 
-CAMPOS = ("k5", "k6", "s1")
 MAX_COMB = 20000
 
 
@@ -21,22 +21,28 @@ def faixa(o, k):
 
 def buscar(c, quantas=5, log=lambda *_: None):
     o = c.get("otimizador") or {}
-    fx = {k: faixa(o, k) for k in CAMPOS}
-    n = len(fx["k5"]) * len(fx["k6"]) * len(fx["s1"])
+    campos = [k for k in (formas.FORMAS[c["geometria"]["forma"]]["campos"] if c["geometria"]["forma"] != "geral" else ())
+              if any(o.get(f"{k}_{x}") not in (None, "") for x in ("min", "max", "passo"))]
+    if not campos:
+        raise ErroCaso("otimizador: informe a faixa (mínimo, máximo e passo) de pelo menos uma dimensão da seção"
+                       + (" (a forma por pontos não tem dimensões para variar)" if c["geometria"]["forma"] == "geral" else ""))
+    fx = {k: faixa(o, k) for k in campos}
+    n = math.prod(len(v) for v in fx.values())
     if n > MAX_COMB:
         raise ErroCaso(f"otimizador: {n} combinações; aumente os passos (limite {MAX_COMB})")
-    bons, cont = [], {}
-    for k5 in fx["k5"]:
-        for k6 in fx["k6"]:
-            for s1 in fx["s1"]:
-                d = copy.deepcopy(c)
-                d["geometria"].update(k5=k5, k6=k6, s1=s1)
-                r = calculo.calcular(d)
-                if r["ok"]:
-                    bons.append((r["forcas"][0]["area"], d, r))
-                else:
-                    for v, ok in (r["verificacoes"] or {"tombamento": False}).items():
-                        cont[v] = cont.get(v, 0) + (not ok)
+    bons, cont, invalidas = [], {}, 0
+    for vals in itertools.product(*fx.values()):
+        try:
+            d = normalizar({**c, "geometria": {**c["geometria"], **dict(zip(campos, vals))}, "otimizador": None})
+            r = calculo.calcular(d)
+        except (ErroCaso, ArithmeticError, ValueError):
+            invalidas += 1
+            continue
+        if r["ok"]:
+            bons.append((r["forcas"][0]["area"], d, r))
+        else:
+            for v, ok in (r["verificacoes"] or {"tombamento": False}).items():
+                cont[v] = cont.get(v, 0) + (not ok)
     bons.sort(key=lambda t: t[0])
     log(f"{n} seções calculadas, {len(bons)} passam nas verificações do muro")
     out, recusadas = [], 0
@@ -51,4 +57,4 @@ def buscar(c, quantas=5, log=lambda *_: None):
                     "FS_b": r["FS_b"], "e_rel": r["e_rel"], "FS_g": g["FS"]})
         if len(out) >= quantas:
             break
-    return {"combinacoes": n, "passam_muro": len(bons), "recusadas_global": recusadas, "reprovas": cont, "alternativas": out}
+    return {"campos": campos, "combinacoes": n, "invalidas": invalidas, "passam_muro": len(bons), "recusadas_global": recusadas, "reprovas": cont, "alternativas": out}

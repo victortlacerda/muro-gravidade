@@ -165,6 +165,9 @@ def rodar(c, R, destino, pasta_exe=None, log=print):
                 g.salvar_como(destino / "gravity_wall.gtz")
             except Exception as e:  # noqa: BLE001
                 log(f"  (projeto do Gravity Wall não salvo: {e})")
+        except Exception:
+            foto("erro")
+            raise
         finally:
             g.fechar()
     r = ler_relatorio(G.ler_relatorio(arq))

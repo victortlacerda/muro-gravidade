@@ -9,6 +9,7 @@ import math
 
 import numpy as np
 
+from .calculo import Atras
 from .caso import GAMMA_W, SEM_AGUA
 
 N_FATIAS = 40
@@ -18,7 +19,10 @@ class Global:
     def __init__(self, c, s):
         self.c, self.s = c, s
         self.H = s["zr"]
-        self.tb = 1 / c["s_terreno"] if c["s_terreno"] else 0.0
+        self.trechos = Atras(c).trechos
+        fins = [t[0] for t in self.trechos[1:]] + [math.inf]
+        self.trechos = [(*t, f) for t, f in zip(self.trechos, fins)]
+        self.quebra = np.array([t[0] for t in self.trechos[1:]])
         self.zf = s["zt"] - c["ff"]["h"]                     # cota do terreno da frente
         p = s["pts"]
         self.xs = np.array(sorted({x for x, _ in p}))
@@ -29,8 +33,28 @@ class Global:
         self.gn = np.array([cm["gamma"] for cm in c["camadas"]])
         self.gs = np.array([cm["gamma_sat"] for cm in c["camadas"]])
 
+    def z_ter(self, x):
+        k = np.searchsorted(self.quebra, x, side="right")
+        x0, z0, m = (np.array([t[i] for t in self.trechos])[k] for i in range(3))
+        return z0 - m * (x - x0)
+
+    def saida(self, xc, zc, R):
+        """Primeiro x, atrás da base, em que o arco sai no terreno."""
+        for x0, z0, m, fim in self.trechos:
+            if fim <= self.s["xr"]:
+                continue
+            k = z0 + m * x0 - zc                              # z = zc + k − m·x
+            A, B, C = 1 + m * m, -2 * (xc + m * k), xc * xc + k * k - R * R
+            D = B * B - 4 * A * C
+            if D <= 0:
+                continue
+            for x in sorted(((-B - math.sqrt(D)) / (2 * A), (-B + math.sqrt(D)) / (2 * A))):
+                if max(x0, self.s["xr"]) + 1e-6 < x <= fim and k - m * x >= 0:
+                    return x
+        return None
+
     def topo(self, x):
-        z = np.where(x < 0, self.zf, -x * self.tb)
+        z = np.where(x < 0, self.zf, self.z_ter(x))
         return np.where((x > self.s["xt"]) & (x < 0), np.minimum(z, self.s["zt"]), z)
 
     def na(self, x):
@@ -74,17 +98,13 @@ class Global:
         if R <= abs(d) or d <= 0:
             return None
         xa = xc - math.sqrt(R * R - d * d)
-        A, B, C = 1 + self.tb ** 2, -2 * xc + 2 * self.tb * zc, xc * xc + zc * zc - R * R
-        D = B * B - 4 * A * C
-        if D <= 0:
-            return None
-        xb = (-B + math.sqrt(D)) / (2 * A)
-        if xa > s["xt"] - 1e-6 or xb < s["xr"] + 1e-6 or -xb * self.tb < zc:
+        xb = self.saida(xc, zc, R)
+        if xb is None or xa > s["xt"] - 1e-6:
             return None
         if math.hypot(s["xt"] - xc, s["zt"] - zc) > R + 1e-9:          # cortaria a base do muro
             return None
         e = np.linspace(xa, xb, N_FATIAS + 1)
-        e = np.unique(np.concatenate([e, self.xs[(self.xs > xa) & (self.xs < xb)], [0.0]]))
+        e = np.unique(np.concatenate([e, self.xs[(self.xs > xa) & (self.xs < xb)], [0.0], self.quebra[self.quebra < xb]]))
         x, b = (e[1:] + e[:-1]) / 2, np.diff(e)
         zs = zc + np.sqrt(np.maximum(R * R - (x - xc) ** 2, 0))
         zw, top = self.na(x), self.topo(x)
@@ -93,7 +113,7 @@ class Global:
         # no muro: solo acima (talão ou frente), corpo do muro e solo abaixo da base
         w = np.where(fora, self.peso_solo(x, top, zs, zw), 0.0)
         a2, b2 = np.where(fora, 0, ma), np.where(fora, 0, mb)
-        cima = np.where(x < 0, self.zf, -x * self.tb)
+        cima = np.where(x < 0, self.zf, self.z_ter(x))
         w += np.where(fora, 0.0, self.peso_solo(x, np.minimum(cima, a2), a2, zw) + (b2 - a2) * self.c["gama_muro"]
                       + self.peso_solo(x, b2, zs, zw))
         w += np.where(x >= max(0.0, -0.0), self.c["q"], 0.0)

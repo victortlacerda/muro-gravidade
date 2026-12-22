@@ -1,0 +1,11 @@
+{"nome": "Muro de gravidade - exemplo", "obra": "Exemplo", "autor": "",
+ "geometria": {"forma": 2, "k1": 0.6, "k2": 3.2, "k3": 0.8, "k5": 0.8, "k6": 0.8, "s1": 5, "s2": 0},
+ "terreno": {"forma": 4, "h": 0, "x1": 1, "x2": 2, "z1": 1},
+ "camadas": [{"nome": "Aterro", "espessura": 4, "gamma": 18, "gamma_sat": 20, "phi": 30, "c": 0, "delta": 0, "E": 20, "nu": 0.3},
+             {"nome": "Solo residual", "gamma": 19, "gamma_sat": 20, "phi": 32, "c": 10, "delta": 0, "E": 40, "nu": 0.3}],
+ "gama_muro": 23, "q": 10, "h1": null, "h2": null, "uplift": "not considered",
+ "ff": {"tipo": "nao", "h": 0.8, "f": 0, "solo": "Solo residual"},
+ "fundacao": {"tipo": "profile"}, "R_modo": "calculada", "tensao": "rectangle",
+ "FS_o": 2.0, "FS_s": 1.5, "FS_b": 3.0, "FS_g": 1.5, "e_adm": 0.333,
+ "material": {"tipo": "concreto", "fck": 20, "gama_f": 1.4}, "juntas": [],
+ "otimizador": {"k5_min": 0.2, "k5_max": 1.6, "k5_passo": 0.2, "k6_min": 0, "k6_max": 1.6, "k6_passo": 0.2}}

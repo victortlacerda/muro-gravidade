@@ -1,12 +1,7 @@
 """Caso de cálculo do muro de gravidade: leitura, conferência dos valores e geometria.
 
 Eixos (os do GEO5): origem no topo do tardoz (canto superior direito do muro), x para o terrapleno, z para baixo.
-A seção usa os nomes da forma nº 10 do quadro Geometry do Gravity Wall:
-
-    k1 largura do topo; k2 altura do fuste; k3 altura da base na frente; k5 ponta (na frente); k6 talão (atrás)
-    s1 inclinação da face da frente, s1:1 (vertical:horizontal); s3 inclinação do tardoz, s3:1; 0 = face vertical
-    s2 inclinação do fundo da base, 1:s2 (desce para trás); 0 = fundo horizontal
-    k4 largura do fuste embaixo (calculada) = k1 + k2/s1 + k2/s3
+As formas da seção estão em formas.py e as do terreno em terrenos.py, com os campos do GEO5.
 
 Os campos de comprimento do GEO5 têm duas casas; o caso é arredondado do mesmo jeito para os dois cálculos usarem
 os mesmos números.
@@ -17,9 +12,10 @@ import json
 import math
 from pathlib import Path
 
+from . import formas, terrenos
+
 GAMMA_W = 10.0          # kN/m³, o do GEO5
 SEM_AGUA = 1e3
-GEOM = ("k1", "k2", "k3", "k5", "k6", "s1", "s2", "s3")
 FF_TIPOS = ("nao", "passive", "at rest", "reduced")
 FUND_TIPOS = ("profile", "angle", "mu")
 
@@ -47,15 +43,79 @@ def _num(d, k, onde, padrao=None, minimo=None, positivo=False):
     return v
 
 
+def _x_tardoz(tz, z):
+    for (x0, z0), (x1, z1) in zip(tz, tz[1:]):
+        if z1 > z0 and z0 <= z <= z1:
+            return x0 + (z - z0) * (x1 - x0) / (z1 - z0)
+    return 0.0
+
+
+def _terreno(c):
+    t = c.get("terreno")
+    if t is None:                                            # casos antigos: só o 1:s
+        sl = round(_num(c, "s_terreno", "terreno", padrao=0.0, minimo=0.0), 2)
+        t = {"forma": 1, "s": sl} if sl else {"forma": 0}
+    f = t.get("forma", 0)
+    f = f if f == "geral" else int(f)
+    if f not in terrenos.FORMAS:
+        raise ErroCaso("terreno: forma desconhecida")
+    out = {"forma": f, "h": round(_num(t, "h", "terreno", padrao=0.0, minimo=0.0), 2)}
+    if f == "geral":
+        out["pontos"] = _pontos(t.get("pontos"), "terreno")
+        p = out["pontos"]
+        if p[0] != [0.0, 0.0]:
+            p.insert(0, [0.0, 0.0])
+        if len(p) < 2 or any(b[0] < a[0] for a, b in zip(p, p[1:])):
+            raise ErroCaso("terreno: os pontos têm de seguir do muro para trás, com x crescente")
+        return out
+    for k in terrenos.FORMAS[f][1]:
+        out[k] = round(_num(t, k, "terreno", positivo=k in ("s", "d", "x2", "x4", "z1", "z2"), minimo=0.0), 2)
+    return out
+
+
+def _pontos(p, onde):
+    """Lista [[x, z], ...] ou texto "x z; x z; ..."."""
+    if isinstance(p, str):
+        p = [q.replace(",", ".").split() for q in p.split(";") if q.strip()]
+    try:
+        p = [[round(float(str(x).replace(",", ".")), 2) for x in q] for q in p or []]
+    except (TypeError, ValueError):
+        raise ErroCaso(f"{onde}: escreva os pontos como x z; x z; x z") from None
+    if not p or any(len(q) != 2 or not all(math.isfinite(x) for x in q) for q in p):
+        raise ErroCaso(f"{onde}: cada ponto precisa de x e z")
+    return p
+
+
+def _geometria(g0):
+    f = g0.get("forma", 9)
+    f = f if f == "geral" else int(f)
+    if f == "geral":
+        p = _pontos(g0.get("pontos"), "geometria")
+        if p[0] != [0.0, 0.0]:
+            raise ErroCaso("geometria: o primeiro ponto tem de ser 0 0, o topo do tardoz")
+        g = {"forma": f, "pontos": p}
+    else:
+        if f not in formas.FORMAS:
+            raise ErroCaso("geometria: forma de muro desconhecida")
+        g = {"forma": f}
+        for k in formas.FORMAS[f]["campos"]:
+            incl = k[0] == "s"
+            g[k] = round(_num(g0, k, "geometria", positivo=k in ("k1", "k2", "k3"), minimo=0.0, padrao=0.0 if incl else None), 2)
+    try:
+        s = formas.seccao(g)
+    except (ValueError, IndexError, ZeroDivisionError) as e:
+        raise ErroCaso(f"geometria: a seção não fecha ({e})") from None
+    if s["B"] <= 0 or abs(s["eta"]) > math.pi / 4 + 1e-9:
+        raise ErroCaso("geometria: o fundo da base tem de ter largura e no máximo 45° de inclinação")
+    if formas.cruza(s["pts"]):
+        raise ErroCaso("geometria: o contorno da seção se cruza")
+    return g
+
+
 def normalizar(c):
     """Confere e completa o caso. Devolve uma cópia; valor que falta vira erro, nunca um número adotado em silêncio."""
     g0 = c.get("geometria") or {}
-    g = {k: round(_num(g0, k, "geometria", positivo=k in ("k1", "k2", "k3"), minimo=0.0,
-                       padrao=0.0 if k in ("s1", "s2", "s3") else None), 2) for k in GEOM}
-    if g["k3"] <= 0:
-        raise ErroCaso("geometria: k3 tem de ser maior que zero")
-    if 0 < g["s2"] < 1:
-        raise ErroCaso("geometria: o GEO5 aceita o fundo da base com até 45° (s2 maior ou igual a 1)")
+    g = _geometria(g0)
     if not c.get("camadas"):
         raise ErroCaso("O caso não tem camadas de solo.")
     cams, z = [], 0.0
@@ -87,7 +147,7 @@ def normalizar(c):
            "autor": str(c.get("autor") or ""), "geometria": g, "camadas": cams,
            "gama_muro": round(_num(c, "gama_muro", "muro", positivo=True), 2),
            "q": round(_num(c, "q", "sobrecarga", padrao=0.0, minimo=0.0), 2),
-           "s_terreno": round(_num(c, "s_terreno", "terreno", padrao=0.0, minimo=0.0), 2),
+           "terreno": _terreno(c),
            "h1": round(_num(c, "h1", "água", padrao=SEM_AGUA, minimo=0.0), 2),
            "h2": round(_num(c, "h2", "água", padrao=SEM_AGUA, minimo=0.0), 2)}
     out["uplift"] = c.get("uplift") or "not considered"
@@ -95,9 +155,17 @@ def normalizar(c):
         raise ErroCaso("água: a subpressão tem de ser 'not considered' ou 'linear'")
     if out["h1"] > out["h2"]:
         raise ErroCaso("água: o NA da frente (h2) não pode ficar acima do NA de trás (h1)")
-    beta = math.atan(1 / out["s_terreno"]) if out["s_terreno"] else 0.0
-    if any(math.degrees(beta) >= cm["phi"] for cm in cams):
-        raise ErroCaso("terreno: a inclinação β tem de ser menor que o φ' de todas as camadas")
+    s = seccao(g)
+    h = out["terreno"]["h"]
+    if h >= s["z_fuste"]:
+        raise ErroCaso("terreno: a profundidade h do terreno passa da altura do fuste")
+    x0 = _x_tardoz(s["tardoz"], h)
+    out["terreno_pts"] = [(x + x0, z + h) for x, z in terrenos.rel(out["terreno"])]
+    (xa, za), (xb, zb) = out["terreno_pts"][-2:]
+    if xb > xa and any(math.degrees(math.atan((za - zb) / (xb - xa))) >= cm["phi"] for cm in cams):
+        raise ErroCaso("terreno: um talude sem fim precisa de inclinação β menor que o φ' de todas as camadas")
+    if min(z for _, z in out["terreno_pts"]) < 0 and out["h1"] < 0:
+        raise ErroCaso("água: h1 não pode ser negativo")
     ff = c.get("ff") or {}
     f = {"tipo": ff.get("tipo") or "nao", "h": round(_num(ff, "h", "frente", padrao=0.0, minimo=0.0), 2),
          "f": round(_num(ff, "f", "frente", padrao=0.0, minimo=0.0), 2), "solo": ff.get("solo") or ""}
@@ -108,7 +176,7 @@ def normalizar(c):
             raise ErroCaso("frente: escolha o solo da frente entre as camadas")
         if f["tipo"] != "nao" and f["h"] <= 0:
             raise ErroCaso("frente: informe a espessura de solo h na frente do muro")
-    if f["h"] > g["k2"] + g["k3"]:
+    if f["h"] > s["zt"]:
         raise ErroCaso("frente: o solo da frente passa do topo do muro")
     out["ff"] = f
     fd = c.get("fundacao") or {}
@@ -133,7 +201,9 @@ def normalizar(c):
     mt = m.get("tipo") or "concreto"
     if mt == "concreto":
         out["material"] = {"tipo": mt, "fck": _num(m, "fck", "material", positivo=True),
-                           "gama_f": _num(m, "gama_f", "material", positivo=True)}
+                           "gama_f": _num(m, "gama_f", "material", positivo=True),
+                           # NBR 6118, seção 24: γc do concreto simples = 1,2 × 1,4 (24.5.2.1)
+                           "gama_c": _num(m, "gama_c", "material", padrao=1.68, positivo=True)}
     elif mt == "admissiveis":
         out["material"] = {"tipo": mt, **{k: _num(m, k, "material", minimo=0.0) for k in ("sig_c", "sig_t", "tau")}}
     else:
@@ -145,8 +215,8 @@ def normalizar(c):
         jt = sorted({round(float(x), 2) for x in jt})
     except (TypeError, ValueError):
         raise ErroCaso("juntas: escreva as profundidades em metros, separadas por espaço") from None
-    if any(not 0 < x < g["k2"] for x in jt):
-        raise ErroCaso("juntas: cada profundidade tem de ficar dentro do fuste (entre 0 e k2)")
+    if any(not 0 < x < s["z_fuste"] for x in jt):
+        raise ErroCaso("juntas: cada profundidade tem de ficar dentro do fuste (entre o topo e a base)")
     out["juntas"] = jt
     if c.get("otimizador"):
         out["otimizador"] = c["otimizador"]
@@ -158,19 +228,8 @@ def ler(caminho):
 
 
 def seccao(g):
-    """Pontos e medidas da seção, no sistema do GEO5."""
-    d1 = g["k2"] / g["s1"] if g["s1"] else 0.0
-    d3 = g["k2"] / g["s3"] if g["s3"] else 0.0
-    k4 = g["k1"] + d1 + d3
-    B = g["k5"] + k4 + g["k6"]
-    zt = g["k2"] + g["k3"]                                   # bordo da frente da base (ponto de giro)
-    zr = zt + (B / g["s2"] if g["s2"] else 0.0)              # bordo de trás da base
-    xr = d3 + g["k6"]
-    xt = xr - B
-    pts = [(0.0, 0.0), (d3, g["k2"]), (xr, g["k2"]), (xr, zr), (xt, zt), (xt, g["k2"]), (-g["k1"] - d1, g["k2"]), (-g["k1"], 0.0)]
-    limpo = [p for i, p in enumerate(pts) if math.dist(p, pts[i - 1]) > 1e-9]
-    return {"pts": limpo, "k4": k4, "B": B, "zt": zt, "zr": zr, "xr": xr, "xt": xt, "d1": d1, "d3": d3,
-            "eta": math.atan2(zr - zt, B), "L": B / math.cos(math.atan2(zr - zt, B))}
+    """Pontos e medidas da seção, no sistema do GEO5 (formas.py)."""
+    return formas.seccao(g)
 
 
 def camada(cams, z):
