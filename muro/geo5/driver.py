@@ -242,8 +242,14 @@ class Geo5:
                               or c.parent().parent().control_id() == 1148), None)
         if campo is None:
             raise ErroGeo5(f"Não achei o campo do nome do arquivo no diálogo do Windows: {vistos}")
-        campo.set_edit_text(str(Path(caminho).resolve()))   # o diálogo do Windows não aceita "/"
-        time.sleep(0.3)
+        nome = str(Path(caminho).resolve())                 # o diálogo do Windows não aceita "/"
+        for _ in range(6):                                  # com o PC lento o diálogo escreve o nome dele por cima
+            campo.set_edit_text(nome)
+            time.sleep(0.6)
+            if campo.window_text() == nome:
+                break
+        else:
+            raise ErroGeo5(f"O diálogo do Windows não aceitou o nome do arquivo: {campo.window_text()}")
         ok = [c for c in dlg.descendants() if c.class_name() == "Button" and c.control_id() == 1]
         ok[0].click()
         time.sleep(1)
@@ -259,18 +265,25 @@ class Geo5:
                 break
             time.sleep(0.5)
 
-    def _menu(self, seq, abriu, tentativas=3, espera=6):
+    def _menu(self, seq, abriu, tentativas=3, espera=15):
         """Manda a sequência de teclas do menu e espera abriu() ficar verdadeiro. Se o Windows não deu o foco ao
         GEO5 (o usuário estava digitando em outra janela), a tecla se perde: fecha o que abriu (Esc) e tenta de novo."""
         from pywinauto.keyboard import send_keys
         for k in range(tentativas):
-            self._teclas(seq)
+            try:
+                self._teclas(seq)
+            except ErroGeo5:
+                if abriu():                      # o quadro abriu atrasado (PC lento)
+                    return True
+                raise
             t0 = time.time()
             while time.time() - t0 < espera:
                 if abriu():
                     return True
                 time.sleep(0.3)
             self.log(f"  (o menu não respondeu; tentativa {k + 2})")
+            if abriu():
+                return True
             try:
                 self.main.type_keys("{ESC}{ESC}", set_foreground=True)
             except Exception:  # noqa: BLE001

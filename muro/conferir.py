@@ -9,7 +9,7 @@ TOL = 1.0            # %
 
 
 def terreno_a_favor(c):
-    """Terrenos em que o GEO5 fica um pouco abaixo da regra da própria ajuda (medido: até 5,3 %): trecho mais íngreme que φ e
+    """Terrenos em que o GEO5 fica um pouco abaixo do cálculo próprio (medido: até 5,3 %): trecho mais íngreme que φ e
     descida depois de subida."""
     p, subiu = c["terreno_pts"], False
     phi = min(math.tan(math.radians(cm["phi"])) for cm in c["camadas"])

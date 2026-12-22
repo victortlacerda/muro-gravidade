@@ -13,7 +13,7 @@ _COMUM = Path.home() / "geo5_testes"
 ARQ = (_COMUM if _COMUM.exists() else Path(tempfile.gettempdir())) / "GEO5_EM_USO.lock"
 
 
-PAUSA = 70                   # segundos entre duas rodadas deste app, para os outros programas pegarem a vez
+PAUSA = 80                   # segundos entre duas rodadas deste app, para os outros programas pegarem a vez
 ULTIMA = Path(tempfile.gettempdir()) / f"{APP}_geo5_ultima"
 
 

@@ -46,7 +46,7 @@ def executar(entrada, geo5=True, otimizar=False, formatos=("pdf", "docx"), pasta
     geo = comp = None
     if geo5:
         from .geo5 import gravity
-        geo = gravity.rodar(c, r.get("R") or 300.0, dest / "geo5", pasta_exe=pasta_exe, log=log)
+        geo = gravity.rodar(c, r.get("R"), dest / "geo5", pasta_exe=pasta_exe, log=log)
         comp = conferir.comparar(c, r, geo)
         log("GEO5: confere" if comp["confere"] else "GEO5: diferença em " + "; ".join(comp["fora"]))
     log("Figuras e memória")

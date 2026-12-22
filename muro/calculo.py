@@ -54,7 +54,7 @@ def angulo_cunha(phi, beta, c=0.0, gama=0.0, h=0.0, q=0.0):
     """Ângulo ϑas do plano da cunha com a horizontal: ϑas = 90° + φ' − ϑa, com ϑa = φ' + ε (plano de ruptura ativo,
     fórmula do GEO5 com α = 0 e δ = β; sem coesão e terreno horizontal dá 45° + φ'/2). Terreno mais íngreme que φ' entra
     com β = φ', como no empuxo: sem coesão, o plano fica vertical."""
-    beta = min(beta, phi)
+    beta = max(min(beta, phi), -0.9 * phi)               # em -φ' o plano ficaria a φ' e o Ka tenderia a infinito
     al, de, B = 0.0, beta, 0.0
     if c > 0 and gama * h > 0:
         B = 2 * c * math.cos(al) * math.cos(beta - al) * math.cos(phi) / (
@@ -114,6 +114,7 @@ class Atras:
             b, f = math.atan(m), 1.0
             if b >= phi - 1e-9:
                 f, b = math.tan(b) / math.tan(phi), phi - 1e-6
+            b = max(b, -phi)                       # descida mais íngreme que φ: conta como φ (mais empuxo; evita Ka sem sentido)
             x0r, z0r = (x, self.z_terreno(x)) if x0 < x else (x0, z0)
             out.append((z0r + math.tan(b) * (x0r - x), b, f, "ini" if ant is None else "max" if m > ant else "min"))
             ant = m
@@ -146,15 +147,16 @@ def x_em(linha, z):
     return linha[-1][0]
 
 
-def cunha(c, s, at, canto):
+def cunha(c, s, at, canto, beta=None):
     """Plano da cunha de terra que sobe do canto (vértice do tardoz) até encontrar o tardoz ou o terreno. None se o
-    lado do tardoz acima do canto é mais íngreme que o plano (não há cunha)."""
+    lado do tardoz acima do canto é mais íngreme que o plano (não há cunha). beta: inclinação do terreno que dá o ângulo do
+    plano; sem ela, a do terreno logo acima do ponto."""
     tz = s["tardoz"]
     (xa, za), (xb, zb) = tz[canto - 1], tz[canto]
-    if xb - xa <= 1e-9:
+    if xb - xa <= 1e-9 or zb <= at.z_terreno(xb) + 1e-9:      # sem saliência ou acima do terreno
         return None
     cm = camada(at.cams, zb - 1e-6)
-    th = angulo_cunha(math.radians(cm["phi"]), math.atan(at.trechos[at.trecho(xb)][2]), cm["c"], cm["gamma"], zb, c["q"])
+    th = angulo_cunha(math.radians(cm["phi"]), math.atan(at.trechos[at.trecho(xb)][2]) if beta is None else beta, cm["c"], cm["gamma"], zb, c["q"])
     if math.atan2(zb - za, xb - xa) >= th - 1e-9:
         return None
     x, zt = tz[canto]
@@ -162,8 +164,8 @@ def cunha(c, s, at, canto):
     for _ in range(200):
         cm = camada(at.cams, z - 1e-6)
         topo = cm["z_topo"] if cm is not at.cams[0] else -1e9
-        beta = math.atan(at.trechos[at.trecho(x)][2])
-        th = angulo_cunha(math.radians(cm["phi"]), beta, cm["c"], cm["gamma"], zt, c["q"])
+        b = math.atan(at.trechos[at.trecho(x)][2]) if beta is None else beta
+        th = angulo_cunha(math.radians(cm["phi"]), b, cm["c"], cm["gamma"], zt, c["q"])
         t = math.tan(th)
         cand = []                                     # (altura vencida, tipo); plano: x(h) = x − h/t, z(h) = z − h
         for (x0, z0), (x1, z1) in zip(tz[:canto], tz[1:canto + 1]):
@@ -194,11 +196,65 @@ def cunha(c, s, at, canto):
 
 
 def segmentos(c, s, at):
+    """Paramento de cálculo e cunhas de terra. Com o terreno reto, o plano de cada cunha tem o ângulo da fórmula do GEO5. Com
+    o terreno quebrado não há uma inclinação única: vale o plano que dá o maior empuxo horizontal de solo e sobrecarga, que é
+    o do GEO5 (medido) e o mais desfavorável. A busca é feita no β que entra na fórmula do ângulo."""
+    seg, cunhas = _segmentos(c, s, at, {})
+    ms = [t[2] for t in at.trechos]
+    if not at.degraus and max(ms) - min(ms) < 1e-9:
+        return seg, cunhas
+    betas, lim = {}, math.radians(max(cm["phi"] for cm in at.cams))
+    fundo = -0.9 * math.radians(min(cm["phi"] for cm in at.cams))      # com β = -φ' o plano fica a φ' e o Ka de Coulomb tende a infinito
+    b0, b1 = max(math.atan(min(ms)), fundo), min(math.atan(max(ms)), lim)
+    if at.degraus:
+        b0 = fundo
+    b0, b1 = min(b0, 0.0), max(b1, 0.0)
+    for i in range(len(s["tardoz"]) - 1, 0, -1):          # de baixo para cima, cada canto com a sua cunha
+        if s["tardoz"][i][0] - s["tardoz"][i - 1][0] <= 1e-9:
+            continue
+
+        def H(b):
+            sg, cs = _segmentos(c, s, at, {**betas, i: b})
+            if not any(cu["canto"] == i for cu in cs):
+                return -1.0                                    # o tardoz é mais íngreme que o plano: não há cunha
+            return sum(t["Fx"] for t in pressoes(c, at, sg))
+        n = 16
+        bs = [b0 + (b1 - b0) * k / n for k in range(n + 1)]
+        hs = [H(b) for b in bs]
+        # só máximos de verdade: no limite b0 = fundo o empuxo cresce sem sentido físico (plano quase paralelo ao terreno)
+        ks = [k for k in range(n + 1) if (k == n or hs[k] >= hs[k + 1]) and (hs[k] >= hs[k - 1] if k else b0 > fundo)]
+        ks = [k for k in ks if hs[k] > 0]
+        if not ks:
+            continue
+        k = max(ks, key=lambda k: hs[k])
+        if k and hs[k - 1] < 0:                                # o pior plano é menos íngreme que o tardoz: sem cunha
+            betas[i] = bs[k - 1]
+            continue
+        u, v = bs[max(k - 1, 0)], bs[min(k + 1, n)]
+        g = (math.sqrt(5) - 1) / 2
+        p, q = v - g * (v - u), u + g * (v - u)
+        hp, hq = H(p), H(q)
+        for _ in range(12):
+            if hp > hq:
+                v, q, hq = q, p, hp
+                p = v - g * (v - u)
+                hp = H(p)
+            else:
+                u, p, hp = p, q, hq
+                q = u + g * (v - u)
+                hq = H(q)
+        h, b = max(((hs[k], bs[k]), (hp, p), (hq, q)))
+        if h > H(None) + 1e-9:
+            betas[i] = b
+    return _segmentos(c, s, at, betas)
+
+
+def _segmentos(c, s, at, betas):
     """Paramento de cálculo, de cima para baixo: [(x0, z0, x1, z1, 'real' | 'cunha')], e as cunhas de terra."""
     tz, seg, cunhas = s["tardoz"], [], []
     i, fim = len(tz) - 1, tz[-1]                       # sobe o tardoz; fim: ponto de baixo do trecho atual
     while i > 0:
-        cu = cunha(c, s, at, i) if fim == tz[i] else None
+        cu = cunha(c, s, at, i, betas.get(i)) if fim == tz[i] else None
         if cu is None:
             seg.append((*tz[i - 1], *fim, "real"))
             i, fim = i - 1, tz[i - 1]
@@ -254,9 +310,10 @@ def pressoes(c, at, seg):
                 sg = (at.sz(a + 1e-7, zt0), at.sz(b - 1e-7, zt0))
                 ret.append((ka, kac, sg, tuple(ka * (v + c["q"]) - 2 * cm["c"] * kac for v in sg), zt0, beta, modo))
             ts = {0.0, 1.0}
+            solo = [tuple(v - x[0] * c["q"] for v in x[3]) for x in ret]     # a reta que manda é escolhida só pelo solo, sem q
             for i, r1 in enumerate(ret):
-                for r2 in ret[i + 1:]:
-                    d0, d1 = r1[3][0] - r2[3][0], r1[3][1] - r2[3][1]
+                for j in range(i + 1, len(ret)):
+                    d0, d1 = solo[i][0] - solo[j][0], solo[i][1] - solo[j][1]
                     if d0 * d1 < 0:
                         ts.add(d0 / (d0 - d1))
                 if r1[3][0] * r1[3][1] < 0:
@@ -267,10 +324,11 @@ def pressoes(c, at, seg):
                     continue
                 def em(rr, t, k=3):
                     return rr[k][0] + t * (rr[k][1] - rr[k][0])
-                tm, m = (t0 + t1) / 2, ret[0]
-                for rr in ret[1:]:
-                    if (rr[6] == "max") == (em(rr, tm) > em(m, tm)):
-                        m = rr
+                tm, im = (t0 + t1) / 2, 0
+                for i in range(1, len(ret)):
+                    if (ret[i][6] == "max") == (em(solo, tm, i) > em(solo, tm, im)):
+                        im = i
+                m = ret[im]
                 za, zb = a + t0 * (b - a), a + t1 * (b - a)
                 pa, pb = max(em(m, t0), 0.0), max(em(m, t1), 0.0)
                 P = (pa + pb) / 2 * (zb - za)
@@ -281,6 +339,7 @@ def pressoes(c, at, seg):
                             "Fx": P * math.cos(alfa + delta), "Fz": P * math.sin(alfa + delta),
                             "x": x0 + (zc - z0) * (x1 - x0) / (z1 - z0), "z": zc, "Pq": m[0] * c["q"] * (zb - za) if P > 0 else 0.0})
     return out
+
 
 
 def _forca(nome, itens, xt, zt, **extra):

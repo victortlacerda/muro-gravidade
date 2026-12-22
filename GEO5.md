@@ -42,6 +42,10 @@ Antes de comparar, o programa confere no relatório se a seção e os solos são
 * Cunha de terra atrás de talão ou degrau do tardoz, com atrito φ no plano da cunha.
 * Terreno quebrado: envoltória das pressões de cada reta do terreno prolongada até o muro. Com trecho mais íngreme que φ ou
   descida depois de subida, o GEO5 dá até 5 % menos que essa regra; o cálculo manual fica a favor da segurança.
+* Com sobrecarga, a reta do terreno que manda na envoltória é escolhida só pelo empuxo do solo.
+* Talão com terreno quebrado: o plano da cunha é o que dá o maior empuxo horizontal de solo e sobrecarga (medido em um caso:
+  69,5° no GEO5, 70,2° aqui). Com terreno reto vale a fórmula da ajuda.
+* Bearing cap. só libera os campos depois de abrir Verification. No terreno por pontos o ponto (0; 0) já existe.
 * Degrau vertical que desce: abaixo da reta a 45° + φ/2 que sai da borda, o empuxo é o do terreno de baixo.
 * Deslizamento: Hres = N·tan φ + c·(d − 2e). Tensão na base: N/(d − 2e).
 

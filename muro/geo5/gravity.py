@@ -130,9 +130,12 @@ def por_pontos(t, figura, pts):
         [b for b in w.descendants() if b.window_text().strip("& ") == "Add"][0].click()
         time.sleep(0.6)
         t.erro()
-    w = _janela(t.g, "New point", 1)
-    if w is not None:
+    for _ in range(5):                          # com o PC lento o Cancel pode não pegar na primeira vez
+        w = _janela(t.g, "New point", 1)
+        if w is None:
+            break
         [b for b in w.descendants() if b.window_text().strip("& ") == "Cancel"][0].click()
+        time.sleep(1)
         time.sleep(0.5)
 
 
@@ -165,12 +168,19 @@ def terreno(t, te):
         return
     t.quadro("Terrain")
     if te["forma"] == "geral":
-        por_pontos(t, 10, te["pontos"])
+        por_pontos(t, 10, te["pontos"][1:])          # o ponto (0; 0) já existe
         if te["h"]:
             t.digitar(t.campos()[-1], te["h"])
         return
-    t.figura(te["forma"])
-    cs = t.campos(so_ativos=False)
+    n = 1 + len(terrenos.FORMAS[te["forma"]][1])
+    for _ in range(5):                                      # com o PC lento os campos demoram a aparecer
+        t.figura(te["forma"])
+        cs = t.campos(so_ativos=False)
+        if len(cs) >= n:
+            break
+        time.sleep(1)
+    else:
+        raise G.ErroGeo5("Os campos do quadro Terrain do Gravity Wall não abriram")
     t.digitar(cs[0], te["h"])
     if te["forma"] in (1, 2, 3):                            # d, v, 1:s, β (de cima para baixo)
         alvo = dict(zip(("d", "v", "s", "beta"), cs[1:]))
@@ -208,7 +218,7 @@ def preencher(g, c):
 
 
 def rodar(c, R, destino, pasta_exe=None, log=print):
-    """c: caso normalizado; R: capacidade de carga última (kPa) usada pelo app. Devolve os resultados lidos."""
+    """c: caso normalizado; R: capacidade de carga última (kPa) usada pelo app, ou None. Devolve os resultados lidos."""
     destino = Path(destino)
     destino.mkdir(parents=True, exist_ok=True)
     s = seccao(c["geometria"])
@@ -243,9 +253,15 @@ def rodar(c, R, destino, pasta_exe=None, log=print):
             foto("geometria")
             t.quadro("Terrain")
             foto("terreno")
+            t.quadro("Verification")            # Bearing cap. só libera os campos depois desta análise
             t.quadro("Bearing cap.")
             t.lista(0, 0 if c["tensao"] == "rectangle" else 1)
-            t.digitar(t.campos()[0], round(R, 2))
+            if R:                               # muro que tomba não tem R; o quadro fica como o GEO5 traz
+                for _ in range(20):
+                    if t.campos():
+                        break
+                    time.sleep(0.5)
+                t.digitar(t.campos()[0], round(R, 2))
             foto("base")
             t.quadro("Dimensioning")
             t.lista(0, 0)
