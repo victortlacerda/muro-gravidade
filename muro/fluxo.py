@@ -48,7 +48,7 @@ def executar(entrada, geo5=True, otimizar=False, formatos=("pdf", "docx"), pasta
         from .geo5 import gravity
         geo = gravity.rodar(c, r.get("R"), dest / "geo5", pasta_exe=pasta_exe, log=log)
         comp = conferir.comparar(c, r, geo)
-        log("GEO5: confere" if comp["confere"] else "GEO5: diferença em " + "; ".join(comp["fora"]))
+        log("GEO5: confere" if comp["confere"] else "GEO5: resultados conferem; parcelas diferem em " + "; ".join(comp["fora"]) if comp["parcelas"] else "GEO5: diferença em " + "; ".join(comp["fora"]))
     log("Figuras e memória")
     figs = croquis.tudo(c, r, g, dest)
     arqs = memoria.gerar(c, r, g, figs, dest, geo, comp, otim, formatos, log)

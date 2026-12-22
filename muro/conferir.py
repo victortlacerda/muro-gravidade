@@ -66,10 +66,17 @@ def comparar(c, r, geo):
         q = {x["nome"]: x for x in linhas}
         e = [x for n, x in q.items() if n.startswith(NOMES["Active pressure"]) and "Fx" in n]
         conhecida = all(0 <= x["dif"] <= 6 for x in e) and all(x["dif"] <= TOL for n, x in q.items() if n.startswith("FS"))
-    return {"linhas": linhas, "fora": fora, "confere": not fora, "conhecida": conhecida,
+    q = {x["nome"]: x for x in linhas}
+    finais = [x for n, x in q.items() if n.startswith(("FS", "Momento", "Força horizontal", "Tensão"))]
+    parcelas = bool(fora) and not conhecida and not any(n.startswith("força") for n in fora) and all(x["ok"] for x in finais) and all(
+        abs(x["dif"]) <= 6 for n, x in q.items() if not n.startswith("Exc")) and abs(r["e_rel"] - geo["e_rel"]) <= 0.002
+    pior = max((abs(q[n]["dif"]) for n in fora if n in q and not n.startswith("Exc")), default=0.0)
+    return {"linhas": linhas, "fora": fora, "confere": not fora, "conhecida": conhecida, "parcelas": parcelas,
             "nota": f"Tolerância de {TOL:.0f} % ou do arredondamento do relatório do GEO5. A verificação das seções do muro não entra na "
                     "comparação: o GEO5 usa critério próprio para o concreto."
                     + (" A resultante cai atrás do centro da base; nesse caso o GEO5 adota e = 0. Os valores da comparação seguem o GEO5, e a "
                        "verificação desta memória mantém a excentricidade real, a favor da segurança." if atras else "")
                     + (" Neste tipo de terreno (trecho mais íngreme que φ ou descida depois de subida), o GEO5 dá um empuxo um pouco menor que o da "
-                       "regra publicada na ajuda dele, que é a usada aqui; a diferença fica a favor da segurança." if conhecida else "")}
+                       "regra publicada na ajuda dele, que é a usada aqui; a diferença fica a favor da segurança." if conhecida else "")
+                    + (" Momentos, tensão na base e fatores de segurança estão dentro da tolerância. Só parcelas isoladas passam dela, em até "
+                       + f"{pior:.1f} %".replace(".", ",") + ": " + "; ".join(fora) + "." if parcelas else "")}

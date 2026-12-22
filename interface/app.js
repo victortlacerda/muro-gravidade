@@ -279,7 +279,7 @@ async function acompanhar() {
   const r = s.resultado, nomes = { pdf: "Memória em PDF", docx: "Memória em Word", html: "Memória no navegador" };
   $("msg-rodar").innerHTML = r.ok ? '<span class="ok">O muro atende a todas as verificações.</span>' : '<span class="nok">O muro não atende a todas as verificações.</span>';
   $("arquivos").innerHTML = "<p>" + ["pdf", "docx", "html"].filter((k) => r.arquivos[k]).map((k) => `<a href="${r.arquivos[k]}" target="_blank">${nomes[k]}</a>`).join(" · ") + `</p><p class="dica">Pasta: ${esc(r.pasta)}</p>`;
-  if (r.comparacao) $("comparacao").innerHTML = `<h2>Este cálculo × GEO5: ${r.comparacao.confere ? '<span class="ok">confere</span>' : r.comparacao.conhecida ? '<span class="ok">diferença conhecida, a favor da segurança</span>' : '<span class="nok">há diferença</span>'}</h2><table><tr><th>Grandeza</th><th>este cálculo</th><th>GEO5</th><th>diferença</th></tr>` +
+  if (r.comparacao) $("comparacao").innerHTML = `<h2>Este cálculo × GEO5: ${r.comparacao.confere ? '<span class="ok">confere</span>' : r.comparacao.conhecida ? '<span class="ok">diferença conhecida, a favor da segurança</span>' : r.comparacao.parcelas ? '<span class="ok">resultados conferem, parcelas com pequena diferença</span>' : '<span class="nok">há diferença</span>'}</h2><table><tr><th>Grandeza</th><th>este cálculo</th><th>GEO5</th><th>diferença</th></tr>` +
     r.comparacao.linhas.map((l) => `<tr><td>${l.nome}</td><td>${br(l.app, l.casas)}</td><td>${br(l.geo5, l.casas)}</td><td class="${l.ok ? "" : "nok"}">${br(l.dif, 1)} %</td></tr>`).join("") + `</table><p class="dica">${esc(r.comparacao.nota)}</p>`;
 }
 $("so-memoria").onclick = () => rodar(false); $("com-geo5").onclick = () => rodar(true);

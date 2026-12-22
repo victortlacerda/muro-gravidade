@@ -218,7 +218,8 @@ def documento(c, r, g, figs, geo=None, comp=None, otim=None):
         d.tab(["Grandeza", "Este cálculo", "GEO5", "Diferença"], [[x["nome"], br(x["app"], x["casas"]), br(x["geo5"], x["casas"]), br(x["dif"], 1) + " %"] for x in comp["linhas"]],
               comp["nota"], "Este cálculo × GEO5")
         d.p("**Os dois cálculos conferem dentro da tolerância.**" if comp["confere"] else
-            "**A diferença é conhecida neste tipo de terreno e fica a favor da segurança** (ver a nota da tabela)." if comp["conhecida"] else "**Há diferença acima da tolerância: " + "; ".join(comp["fora"]) + ".**")
+            "**A diferença é conhecida neste tipo de terreno e fica a favor da segurança** (ver a nota da tabela)." if comp["conhecida"] else
+            "**Os fatores de segurança, os momentos e a tensão na base conferem; algumas parcelas de empuxo diferem** (ver a nota da tabela)." if comp["parcelas"] else "**Há diferença acima da tolerância: " + "; ".join(comp["fora"]) + ".**")
     d.referencias(REFS)
     return d
 
