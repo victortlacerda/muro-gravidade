@@ -51,7 +51,7 @@ def documento(c, r, g, figs, geo=None, comp=None, otim=None):
     if v:
         lin = [["Tombamento", fs(r["FS_o"]), "≥ " + br(c["FS_o"]), ok(v["tombamento"])],
                ["Deslizamento", fs(r["FS_s"]), "≥ " + br(c["FS_s"]), ok(v["deslizamento"])],
-               ["Excentricidade e/d", br(r["e_rel"], 3), "≤ " + br(c["e_adm"], 3), ok(v["excentricidade"])],
+               ["Excentricidade e/B", br(r["e_rel"], 3), "≤ " + br(c["e_adm"], 3), ok(v["excentricidade"])],
                ["Capacidade de carga", fs(r["FS_b"]), "≥ " + br(c["FS_b"]), ok(v["capacidade"])],
                ["Tensões nas seções", "ver seção de tensões", "tensões resistentes", ok(v["secoes"])]]
     if g:
@@ -101,18 +101,18 @@ def documento(c, r, g, figs, geo=None, comp=None, otim=None):
              "Tensões no muro: concreto simples, NBR 6118, seção 24." if c["material"]["tipo"] == "concreto" else "Tensões no muro: tensões admissíveis informadas.",
              "Estabilidade global por Bishop simplificado (1955), com busca do círculo crítico por baixo da base."])
     d.tab(["Fator", "Mínimo exigido"], [["Tombamento", br(c["FS_o"])], ["Deslizamento", br(c["FS_s"])], ["Capacidade de carga", br(c["FS_b"])],
-                                        ["Estabilidade global", br(c["FS_g"])], ["e/d máximo", br(c["e_adm"], 3)]],
-          "Valores dos dados de entrada. A configuração Brasil do GEO5 usa 1,50 no tombamento, 1,30 no deslizamento, 1,50 na base e e/d de 0,333.",
+                                        ["Estabilidade global", br(c["FS_g"])], ["e/B máximo", br(c["e_adm"], 3)]],
+          "Valores dos dados de entrada. A configuração Brasil do GEO5 usa 1,50 no tombamento, 1,30 no deslizamento, 1,50 na base e e/B de 0,333.",
           "Fatores de segurança exigidos")
     # ---------------------------------------------------------------- 4
     d.h(1, "Empuxo ativo")
     d.p("Coeficiente de empuxo ativo de Coulomb, com α a inclinação do paramento em relação à vertical, β a do terreno e δ o atrito no paramento:")
     d.eq(r"K_a=\frac{\cos^2(\varphi'-\alpha)}{\cos^2\alpha\,\cos(\alpha+\delta)\left(1+\sqrt{\frac{\sin(\varphi'+\delta)\,\sin(\varphi'-\beta)}{\cos(\alpha+\delta)\,\cos(\alpha-\beta)}}\right)^2}")
     d.eq(r"\sigma_a=K_a\,(\sigma'_v+q)-2\,c'\,K_{ac}\geq 0")
-    if r["cunha"]:
-        x, z = r["cunha"]["pts"][0]
-        d.p(f"O plano da cunha de terra sobe do canto do talão ({br(x)}; {br(z)}) m e termina "
-            + ("no tardoz" if r["cunha"]["fim"] == "tardoz" else "no terreno") + f", no ponto ({br(r['cunha']['pts'][-1][0])}; {br(r['cunha']['pts'][-1][1])}) m.")
+    for cu in r["cunhas"]:
+        x, z = cu["pts"][0]
+        d.p(f"O plano da cunha de terra sobe do canto do tardoz ({br(x)}; {br(z)}) m e termina "
+            + ("no tardoz" if cu["fim"] == "tardoz" else "no terreno") + f", no ponto ({br(cu['pts'][-1][0])}; {br(cu['pts'][-1][1])}) m.")
     p = max(r["pressoes"], key=lambda q: q["P"], default=None)
     if p:
         d.p(f"Trecho de maior empuxo, {p['solo']}, de z = {br(p['z0'])} a {br(p['z1'])} m (α = {br(p['alfa'])}°, δ = {br(p['delta'])}°, β = {br(p['beta'])}°):")
@@ -123,8 +123,8 @@ def documento(c, r, g, figs, geo=None, comp=None, otim=None):
         d.eq(rf"F_x=P\,\cos(\alpha+\delta)={tx(p['Fx'])}\ kN/m\qquad F_z=P\,\sin(\alpha+\delta)={tx(p['Fz'])}\ kN/m")
     d.tab(["Solo", "z (m)", "α (°)", "δ (°)", "β (°)", "Ka", "σ′v (kPa)", "σa (kPa)", "Fx", "Fz"],
           [[q["solo"] + (" (cunha)" if q["tipo"] == "cunha" else ""), f"{br(q['z0'])} a {br(q['z1'])}", br(q["alfa"], 1), br(q["delta"], 1), br(q["beta"], 1),
-            br(q["Ka"], 4), f"{br(q['sz0'])} a {br(q['sz1'])}", f"{br(q['p0'])} a {br(q['p1'])}", br(q["Fx"]), br(q["Fz"])] for q in r["pressoes"]],
-          "Fx e Fz em kN/m. (cunha): trecho no plano da cunha de terra. σa já inclui a sobrecarga q.", "Empuxo ativo por trecho")
+            br(q["Ka"], 4), f"{br(q['sz0'])} a {br(q['sz1'])}", f"{br(q['p0'])} a {br(q['p1'])}", br(q["Fx"]), br(q["Fz"])] for q in r["pressoes"] if q["P"] > 5e-3],
+          "Fx e Fz em kN/m; trechos sem empuxo não aparecem. (cunha): trecho no plano da cunha de terra. σa já inclui a sobrecarga q.", "Empuxo ativo por trecho")
     d.img(figs.get("empuxos"), "Forças no muro e diagrama de tensões horizontais")
     if r["frente"]:
         f = r["frente"]
@@ -163,8 +163,8 @@ def documento(c, r, g, figs, geo=None, comp=None, otim=None):
     d.eq(rf"FS=\frac{{H_{{res}}}}{{T}}=\frac{{{tx(r['Hres'])}}}{{{tx(r['T'])}}}={tx(r['FS_s'])}" if not math.isinf(r["FS_s"]) else r"FS=\infty")
     d.p(f"Exigido {br(c['FS_s'])}: **{ok(v['deslizamento'])}**.")
     d.h(2, "Tensão na base e capacidade de carga")
-    d.eq(rf"\frac{{e}}{{d}}={tx(r['e_rel'], 3)}\qquad \sigma_{{ret}}=\frac{{N}}{{d-2e}}={tx(r['sig_ret'])}\ kPa\qquad \sigma_{{max}}={tx(r['sig_max'])}\ kPa")
-    d.p(f"Limite de e/d {br(c['e_adm'], 3)}: **{ok(v['excentricidade'])}**. " + ("A resultante cai no terço médio: a base fica toda comprimida." if r["terco_medio"] else
+    d.eq(rf"\frac{{e}}{{B}}={tx(r['e_rel'], 3)}\qquad \sigma_{{ret}}=\frac{{N}}{{d-2e}}={tx(r['sig_ret'])}\ kPa\qquad \sigma_{{max}}={tx(r['sig_max'])}\ kPa")
+    d.p(f"Limite de e/B {br(c['e_adm'], 3)}: **{ok(v['excentricidade'])}**. " + ("A resultante cai no terço médio: a base fica toda comprimida." if r["terco_medio"] else
         "A resultante cai fora do terço médio: parte da base não fica comprimida."))
     d.img(figs.get("base"), "Tensões na base")
     k = r["capacidade"]
@@ -204,7 +204,7 @@ def documento(c, r, g, figs, geo=None, comp=None, otim=None):
         d.p(f"O otimizador calculou {otim['combinacoes']} seções nas faixas informadas; {otim['passam_muro']} passam nas verificações do muro. "
             "As de menor área que também passam na estabilidade global estão na tabela.")
         cp = list(otim["campos"])
-        d.tab(cp + ["Área (m²)", "FS tomb.", "FS desl.", "FS base", "e/d", "FS global"],
+        d.tab(cp + ["Área (m²)", "FS tomb.", "FS desl.", "FS base", "e/B", "FS global"],
               [[br(a["geometria"][x]) for x in cp] + [br(a["area"], 3), br(a["FS_o"]), br(a["FS_s"]), br(a["FS_b"]), br(a["e_rel"], 3), br(a["FS_g"])]
                for a in otim["alternativas"]], titulo="Seções de menor área que atendem")
     # ---------------------------------------------------------------- 9

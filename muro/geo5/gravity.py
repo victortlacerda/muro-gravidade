@@ -2,7 +2,7 @@
 
 1. Sheeting Check: File > Import > GEO5 XML (perfil_xml.py) e Edit > Copy data;
 2. Gravity Wall: Edit > Paste data into new project;
-3. na tela: Geometry (forma nº 10), Material (peso próprio), Terrain, FF resistance, Foundation, Water (subpressão);
+3. na tela: Geometry (forma e medidas), Material (peso próprio), Terrain, FF resistance, Foundation, Water (subpressão);
 4. Bearing cap. (R e forma do diagrama) e Dimensioning (Wall stem check);
 5. File > Print document em texto; o programa confere que o relatório tem a seção e os solos do caso."""
 from __future__ import annotations
@@ -11,7 +11,10 @@ import re
 import time
 from pathlib import Path
 
-from ..caso import SEM_AGUA, seccao
+from pywinauto.controls.hwndwrapper import InvalidWindowHandle
+
+from .. import formas, terrenos
+from ..caso import seccao
 from . import driver as G
 from . import trava
 from .perfil_xml import gerar_xml
@@ -19,7 +22,6 @@ from .perfil_xml import gerar_xml
 G.MODULOS.setdefault("gravity_wall", ("GravityWall_5_EN.exe", ".gtz"))
 INPUT = {"Geometry": 3, "Material": 4, "Foundation": 8, "Terrain": 9, "Water": 10, "FF resistance": 12}   # posição no menu Input
 ANALYSIS = {"Verification": 1, "Bearing cap.": 2, "Dimensioning": 3}
-FORMA = 9                    # forma nº 10 do quadro Geometry: fuste inclinado dos dois lados, ponta e talão
 FF_ITEM = {"passive": 0, "at rest": 1, "reduced": 2}
 
 
@@ -35,16 +37,25 @@ class Tela:
         t0 = time.time()
         while time.time() - t0 < 15:
             time.sleep(0.4)
-            for c in self.g.main.descendants():
-                if c.class_name().startswith("TSubForm") and c.is_visible() and c.window_text().strip() == nome:
-                    time.sleep(0.4)
-                    self.sub = c
-                    return
+            try:
+                for c in self.g.main.descendants():
+                    if c.class_name().startswith("TSubForm") and c.is_visible() and c.window_text().strip() == nome:
+                        time.sleep(0.4)
+                        self.sub = c
+                        return
+            except InvalidWindowHandle:         # o GEO5 recria o quadro enquanto a lista é lida: lê de novo
+                continue
         raise G.ErroGeo5(f"O quadro {nome} do Gravity Wall não abriu")
 
     def _ctrl(self, classe):
-        cs = [c for c in self.sub.descendants() if c.class_name() == classe and c.is_visible()]
-        return sorted(cs, key=lambda c: (c.rectangle().top, c.rectangle().left))
+        for tentativa in range(5):
+            try:
+                cs = [c for c in self.sub.descendants() if c.class_name() == classe and c.is_visible()]
+                return sorted(cs, key=lambda c: (c.rectangle().top, c.rectangle().left))
+            except InvalidWindowHandle:
+                if tentativa == 4:
+                    raise
+                time.sleep(0.4)
 
     def campos(self, so_ativos=True):
         return [c for c in self._ctrl("TEnvTextInputControl") if c.is_enabled() or not so_ativos]
@@ -68,7 +79,11 @@ class Tela:
         campo.click()
         campo.type_keys("^a{BACKSPACE}" + f"{v:.2f}".replace(".", ",") + "{TAB}", set_foreground=True)
         time.sleep(0.25)
-        self.erro()
+        try:
+            self.erro()
+        except G.ErroGeo5:
+            self.g.main.type_keys("{ESC}", set_foreground=True)      # desfaz o valor recusado e libera os menus
+            raise
 
     def erro(self):
         m = self.g._visivel("TMsgBox")
@@ -78,25 +93,57 @@ class Tela:
             raise G.ErroGeo5(f"O GEO5 recusou um valor: {txt[:300]}")
 
 
-def preencher(g, c):
-    t, ge = Tela(g), c["geometria"]
+def _colunas(campos, n=None):
+    cols = sorted({x.rectangle().left for x in campos})
+    if n and len(cols) != n:
+        raise G.ErroGeo5(f"esperava {n} colunas de campos e achei {len(cols)}")
+    return [[x for x in campos if x.rectangle().left == cx] for cx in cols]
+
+
+def geometria(t, ge):
     t.quadro("Geometry")
-    t.figura(FORMA)
-    todos = t.campos(so_ativos=False)
-    cols = sorted({x.rectangle().left for x in todos})
-    if len(cols) != 3:
-        raise G.ErroGeo5(f"Geometry: esperava 3 colunas de campos e achei {len(cols)}")
-    por = [[x for x in todos if x.rectangle().left == cx] for cx in cols]
-    alvo = {"k1": por[0][0], "k2": por[0][1], "k3": por[0][2], "k5": por[0][4], "k6": por[1][0],
-            "s1": por[2][0], "s2": por[2][1], "s3": por[2][2]}
-    for k, campo in alvo.items():
-        t.digitar(campo, ge[k])
+    if ge["forma"] == "geral":
+        return t.pontos(14, ge["pontos"])
+    t.figura(ge["forma"])
+    k, k6, sl = _colunas(t.campos(so_ativos=False), 3)
+    alvo = {**{f"k{i + 1}": x for i, x in enumerate(k)}, **{f"k{i + 6}": x for i, x in enumerate(k6)}, **{f"s{i + 1}": x for i, x in enumerate(sl)}}
+    falta = []
+    for nome in formas.FORMAS[ge["forma"]]["campos"]:
+        try:
+            t.digitar(alvo[nome], ge[nome])
+        except G.ErroGeo5:                      # recusado com as outras medidas ainda antigas: tenta de novo no fim
+            falta.append(nome)
+    for nome in falta:
+        t.digitar(alvo[nome], ge[nome])
+
+
+def terreno(t, te):
+    if te["forma"] == 0 and not te["h"]:
+        return
+    t.quadro("Terrain")
+    if te["forma"] == "geral":
+        t.pontos(10, te["pontos"])
+        if te["h"]:
+            t.digitar(t.campos()[-1], te["h"])
+        return
+    t.figura(te["forma"])
+    cs = t.campos(so_ativos=False)
+    t.digitar(cs[0], te["h"])
+    if te["forma"] in (1, 2, 3):                            # d, v, 1:s, β (de cima para baixo)
+        alvo = dict(zip(("d", "v", "s", "beta"), cs[1:]))
+    else:
+        x, z = _colunas(cs[1:], 2)
+        alvo = {**{f"x{i + 1}": q for i, q in enumerate(x)}, **{f"z{i + 1}": q for i, q in enumerate(z)}}
+    for nome in terrenos.FORMAS[te["forma"]][1]:
+        t.digitar(alvo[nome], te[nome])
+
+
+def preencher(g, c):
+    t = Tela(g)
+    geometria(t, c["geometria"])
     t.quadro("Material")
     t.digitar(t.campos()[0], c["gama_muro"])
-    if c["s_terreno"]:
-        t.quadro("Terrain")
-        t.figura(1)
-        t.digitar(t.campos()[1], c["s_terreno"])          # campo 0: profundidade do terreno; 1: Slope 1:s
+    terreno(t, c["terreno"])
     if c["ff"]["tipo"] != "nao":
         t.quadro("FF resistance")
         t.figura(1)
@@ -111,7 +158,7 @@ def preencher(g, c):
         t.lista(1, 0 if f["tipo"] == "angle" else 1)
         t.digitar(t.campos()[0], f["psi"] if f["tipo"] == "angle" else f["mu"])
         t.digitar(t.campos()[1], f["a"])
-    if c["uplift"] == "linear" and c["h1"] < seccao(ge)["zr"]:
+    if c["uplift"] == "linear" and c["h1"] < seccao(c["geometria"])["zr"]:
         t.quadro("Water")
         t.lista(0, 1)
     return t

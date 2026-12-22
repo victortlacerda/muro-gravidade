@@ -52,7 +52,9 @@ def kac_coulomb(phi, delta, alfa, beta, ka):
 
 def angulo_cunha(phi, beta, c=0.0, gama=0.0, h=0.0, q=0.0):
     """Ângulo ϑas do plano da cunha com a horizontal: ϑas = 90° + φ' − ϑa, com ϑa = φ' + ε (plano de ruptura ativo,
-    fórmula do GEO5 com α = 0 e δ = β; sem coesão e terreno horizontal dá 45° + φ'/2)."""
+    fórmula do GEO5 com α = 0 e δ = β; sem coesão e terreno horizontal dá 45° + φ'/2). Terreno mais íngreme que φ' entra
+    com β = φ', como no empuxo: sem coesão, o plano fica vertical."""
+    beta = min(beta, phi)
     al, de, B = 0.0, beta, 0.0
     if c > 0 and gama * h > 0:
         B = 2 * c * math.cos(al) * math.cos(beta - al) * math.cos(phi) / (
@@ -123,12 +125,16 @@ def x_em(linha, z):
     return linha[-1][0]
 
 
-def cunha(c, s, at, canto=None):
-    """Plano da cunha de terra que sobe do canto (padrão: o talão) até encontrar o tardoz ou o terreno."""
+def cunha(c, s, at, canto):
+    """Plano da cunha de terra que sobe do canto (vértice do tardoz) até encontrar o tardoz ou o terreno. None se o
+    lado do tardoz acima do canto é mais íngreme que o plano (não há cunha)."""
     tz = s["tardoz"]
-    if canto is None:
-        canto = s["canto"]
-    if canto is None:
+    (xa, za), (xb, zb) = tz[canto - 1], tz[canto]
+    if xb - xa <= 1e-9:
+        return None
+    cm = camada(at.cams, zb - 1e-6)
+    th = angulo_cunha(math.radians(cm["phi"]), math.atan(at.trechos[at.trecho(xb)][2]), cm["c"], cm["gamma"], zb, c["q"])
+    if math.atan2(zb - za, xb - xa) >= th - 1e-9:
         return None
     x, zt = tz[canto]
     pts, z = [(x, zt)], zt
@@ -146,49 +152,49 @@ def cunha(c, s, at, canto=None):
                 continue
             h = ((x - x0) * dz - (z - z0) * dx) / den
             zi = z - h
-            if h > 1e-7 and min(z0, z1) - 1e-9 <= zi <= max(z0, z1) + 1e-9 and min(x0, x1) - 1e-9 <= x - h / t <= max(x0, x1) + 1e-9:
-                cand.append((h, "tardoz"))
+            if h > 1e-7 and z1 < zt + 1e-9 and min(z0, z1) - 1e-9 <= zi <= max(z0, z1) + 1e-9 and min(x0, x1) - 1e-9 <= x - h / t <= max(x0, x1) + 1e-9:
+                cand.append((h, "tardoz", (x0, z0)))
         for i, (x0, z0, m) in enumerate(at.trechos):
             fim = at.trechos[i + 1][0] if i + 1 < len(at.trechos) else 1e9
             h = (z - z0 + m * (x - x0)) / (1 + m / t)
             if h > 1e-9 and x0 - 1e-9 <= x - h / t <= fim + 1e-9:
-                cand.append((h, "terreno"))
+                cand.append((h, "terreno", None))
         if topo > -1e8:
-            cand.append((z - topo, "camada"))
+            cand.append((z - topo, "camada", None))
         if not cand:
             break
-        h, fim = min(cand)
+        h, fim, de = min(cand, key=lambda t: t[0])
         x, z = x - h / t, z - h
         if h > 1e-9:
             pts.append((x, z))
         if fim != "camada":
-            return {"pts": pts, "fim": fim, "canto": canto}
+            return {"pts": pts, "fim": fim, "canto": canto, "lado": tz.index(de) if de else None}
     raise ArithmeticError("a cunha de terra não encontrou o muro nem o terreno")
 
 
 def segmentos(c, s, at):
-    """Paramento de cálculo, de cima para baixo: [(x0, z0, x1, z1, 'real' | 'cunha')], e a cunha (None se não há talão)."""
-    tz = s["tardoz"]
-    cu = cunha(c, s, at)
-    if cu is None:
-        return [(*a, *b, "real") for a, b in zip(tz, tz[1:])], None
-    xf, zf = cu["pts"][-1]
-    seg = []
-    if cu["fim"] == "tardoz":
-        for (x0, z0), (x1, z1) in zip(tz, tz[1:]):
-            if z0 >= zf - 1e-9:
-                break
-            zb = min(z1, zf)
-            seg.append((x0, z0, xf if zb < z1 else x1, zb, "real"))
-    up = cu["pts"][::-1]
-    seg += [(a[0], a[1], b[0], b[1], "cunha") for a, b in zip(up[:-1], up[1:])]
-    seg += [(*a, *b, "real") for a, b in zip(tz[cu["canto"]:], tz[cu["canto"] + 1:])]
-    return seg, cu
+    """Paramento de cálculo, de cima para baixo: [(x0, z0, x1, z1, 'real' | 'cunha')], e as cunhas de terra."""
+    tz, seg, cunhas = s["tardoz"], [], []
+    i, fim = len(tz) - 1, tz[-1]                       # sobe o tardoz; fim: ponto de baixo do trecho atual
+    while i > 0:
+        cu = cunha(c, s, at, i) if fim == tz[i] else None
+        if cu is None:
+            seg.append((*tz[i - 1], *fim, "real"))
+            i, fim = i - 1, tz[i - 1]
+            continue
+        cunhas.append(cu)
+        seg += [(*b, *a, "cunha") for a, b in zip(cu["pts"], cu["pts"][1:])]
+        if cu["fim"] == "terreno":
+            break
+        i, fim = cu["lado"] + 1, cu["pts"][-1]
+        if math.dist(fim, tz[i - 1]) < 1e-9:
+            i, fim = i - 1, tz[i - 1]
+    return seg[::-1], cunhas
 
 
 def poligono_cunha(s, cu, at):
     tz, (xf, zf) = s["tardoz"], cu["pts"][-1]
-    volta = [p for p in tz[:cu["canto"]] if cu["fim"] == "terreno" or p[1] > zf + 1e-9]     # tardoz entre a cunha e o canto
+    volta = tz[:cu["canto"]] if cu["fim"] == "terreno" else tz[cu["lado"] + 1:cu["canto"]]     # tardoz entre a cunha e o canto
     topo = [(x, z) for x, z in at.terreno if cu["fim"] == "terreno" and 1e-9 < x < xf - 1e-9][::-1]
     pol = cu["pts"] + topo + volta
     return [p for i, p in enumerate(pol) if math.dist(p, pol[i - 1]) > 1e-9]
@@ -415,17 +421,17 @@ def calcular(c):
     ff = frente(c, s)
     if ff:
         forcas.append(_forca("FF resistance", ff["itens"], xt, zt))
-    seg, cu = segmentos(c, s, at)
-    if cu:
-        pol = poligono_cunha(s, cu, at)
-        itens, topo = [], min(p[1] for p in pol)
-        zq = at.quebras(topo, max(p[1] for p in pol))
+    seg, cunhas = segmentos(c, s, at)
+    itens = []
+    for cu in cunhas:
+        pol = cu["poligono"] = poligono_cunha(s, cu, at)
+        zq = at.quebras(min(p[1] for p in pol), max(p[1] for p in pol))
         for a, b in zip(zq[:-1], zq[1:]):
             f = cortar(cortar(pol, a, True), b, False)
             if len(f) > 2:
                 Ac, xc, zc = area_cg(f)
                 itens.append((0.0, Ac * at.gama_ef(camada(at.cams, (a + b) / 2), (a + b) / 2), xc, zc))
-        cu["poligono"] = pol
+    if itens:
         forcas.append(_forca("Weight - earth wedge", itens, xt, zt))
     pr = pressoes(c, at, seg)
     def comp(p, P):
@@ -459,7 +465,7 @@ def calcular(c):
     a = (Mres - Movr) / N if N > 0 else 0.0
     e = d / 2 - a
     Bef = 2 * min(a, d - a)
-    r = {"seccao": s, "forcas": forcas, "pressoes": pr, "cunha": cu, "frente": ff, "V": V, "H": H, "N": N, "T": T, "Mres": Mres,
+    r = {"seccao": s, "forcas": forcas, "pressoes": pr, "cunhas": cunhas, "frente": ff, "V": V, "H": H, "N": N, "T": T, "Mres": Mres,
          "Movr": Movr, "a": a, "e": e, "d": d, "Bef": Bef, "avisos": []}
     r["FS_o"] = Mres / Movr if Movr > 0 else math.inf
     if N <= 0 or a <= 0:
@@ -475,7 +481,7 @@ def calcular(c):
         smax, smin = N / d * (1 + 6 * abs(e) / d), N / d * (1 - 6 * abs(e) / d)
     else:
         smax, smin = 2 * N / (3 * (d / 2 - abs(e))), 0.0
-    r.update(sig_ret=N / Bef, sig_max=smax, sig_min=smin, e_rel=abs(e) / d, terco_medio=abs(e) <= d / 6)
+    r.update(sig_ret=N / Bef, sig_max=smax, sig_min=smin, e_rel=abs(e) / s["B"], terco_medio=abs(e) <= d / 6)
     r["sigma"] = r["sig_ret"] if c["tensao"] == "rectangle" else smax
     r["capacidade"] = capacidade(c, s, N, max(T, 0.0), Bef)
     r["R"] = c["R"] if c["R_modo"] == "informada" else r["capacidade"]["R"]

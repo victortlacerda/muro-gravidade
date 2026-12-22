@@ -127,7 +127,6 @@ async function atualizar() {
     const m = await api("/api/croqui", { caso });
     if (n !== pedido) return;
     $("erro").hidden = true; Vista3D.desenhar($("v3d"), m); secao(m);
-    $("medidas").textContent = `largura da base B = ${br(m.B)} m · altura total ${br(Math.max(m.zt, m.zr))} m`;
     $("veredito").textContent = "calculando"; $("veredito").className = "dica";
     const r = await api("/api/calcular", { caso });
     if (n === pedido) mostrarResultado(r);
@@ -136,27 +135,105 @@ async function atualizar() {
     $("erro").hidden = false; $("erro").textContent = e.message; $("resultado").innerHTML = ""; $("veredito").textContent = "";
   }
 }
+// Desenho da seção com as cotas editáveis, como no GEO5: verde = medida que se digita no desenho, preto = calculada.
+let ultimo = null;
 function secao(m) {
-  const H = m.zr, x0 = m.xt - 0.55 * H, ult = m.terreno.at(-1), x1 = Math.max(m.xr, m.terreno.length > 2 ? ult[0] : 0) + 0.7 * H, zb = 1.3 * H;
-  const a = m.terreno.at(-2), zf = a[1] + (x1 - a[0]) * (ult[1] - a[1]) / (ult[0] - a[0]);
-  const tras = [...m.terreno.filter((p) => p[0] < x1), [x1, zf]], zt = Math.min(0, ...tras.map((p) => p[1])) - 0.16 * H;
-  const k = 560 / (x1 - x0), W = 560, Hh = (zb - zt) * k, S = ([x, z]) => `${((x - x0) * k).toFixed(1)},${((z - zt) * k).toFixed(1)}`, P = (l) => l.map(S).join(" ");
-  const solo = [[x0, m.zf], [0, m.zf], [0, 0], ...tras, [x1, zb], [x0, zb]];
-  let s = `<svg viewBox="0 0 ${W} ${Hh.toFixed(0)}" font-family="Segoe UI,Arial" font-size="11"><defs><clipPath id="cs"><polygon points="${P(solo)}"/></clipPath></defs><g clip-path="url(#cs)">`;
+  ultimo = m;
+  const div = $("secao"), W = Math.max(260, div.clientWidth), H = m.zr, C = [];
+  const ult = m.terreno.at(-1), pen = m.terreno.at(-2), mostra = m.terreno.length > 2 ? ult[0] : 0;
+  const x0 = m.xt - 0.35 * H, x1 = Math.max(m.xr + 0.55 * H, mostra + 0.15 * H), zb = Math.max(1.18 * H, m.zt * 1.18);
+  const zf = pen[1] + (x1 - pen[0]) * (ult[1] - pen[1]) / (ult[0] - pen[0]);
+  const tras = [...m.terreno.filter((p) => p[0] < x1), [x1, zf]], zt = Math.min(0, ...tras.map((p) => p[1]));
+  const ESQ = 96, TOPO = 78, k = Math.min((W - ESQ - 8) / (x1 - x0), 330 / (zb - zt)), Hh = Math.round(TOPO + Math.max((zb - zt) * k + 8, (Math.max(m.zr, m.zt) - zt) * k + 58));
+  const px = (x) => ESQ + (x - x0) * k, pz = (z) => TOPO + (z - zt) * k, S = ([x, z]) => `${px(x).toFixed(1)},${pz(z).toFixed(1)}`, P = (l) => l.map(S).join(" ");
+  let xf = m.xt;                                             // face da frente na altura do solo
+  m.face.some((p, i) => { const q = m.face[i + 1]; if (!q || q[1] <= p[1] || m.zf < p[1] - 1e-9 || m.zf > q[1] + 1e-9) return false; xf = p[0] + (m.zf - p[1]) * (q[0] - p[0]) / (q[1] - p[1]); return true; });
+  const solo = [[x0, m.zf], [xf, m.zf], ...m.face.filter((p) => p[1] < m.zf - 1e-9).reverse(), [0, 0], ...tras, [x1, zb], [x0, zb]];
+  let s = `<svg viewBox="0 0 ${W} ${Hh}" width="${W}" height="${Hh}" font-family="Segoe UI,Arial" font-size="11"><defs><clipPath id="cs"><polygon points="${P(solo)}"/></clipPath>` +
+    '<marker id="mv" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 1L7 4L0 7" fill="none" stroke="context-stroke"/></marker></defs><g clip-path="url(#cs)">';
   m.camadas.forEach((c, i) => {
-    const t = i ? c.z_topo : zt, b = Math.min(c.z_base, zb);
+    const t = i ? c.z_topo : zt - 1, b = Math.min(c.z_base, zb);
     if (t < zb) s += `<polygon points="${P([[x0, t], [x1, t], [x1, b], [x0, b]])}" fill="${Vista3D.SOLOS[i % 6]}" stroke="#a58a55" stroke-width=".6"/>`;
   });
-  s += `</g><polyline points="${P(tras)}" fill="none" stroke="#5d4037" stroke-width="1.6"/><polygon points="${P(m.pts)}" fill="#bfc3c9" stroke="#111" stroke-width="1.5"/>`;
-  m.camadas.forEach((c, i) => { const t = Math.max(i ? c.z_topo : 0, 0); if (t < zb - 0.05 * H) s += `<text x="${W - 6}" y="${((t - zt) * k + 14).toFixed(1)}" text-anchor="end">${esc(c.nome)}</text>`; });
-  for (const [h, xa, xb] of [[m.h1, 0, x1], [m.h2, x0, m.xt]]) if (h < zb) s += `<polyline points="${P([[xa, h], [xb, h]])}" stroke="#1565c0" stroke-width="1.4" stroke-dasharray="7 4"/><text x="${((xa ? (xa + xb) / 2 : xb * 0.6) - x0) * k}" y="${(h - zt) * k + 12}" fill="#1565c0">NA</text>`;
-  if (m.q > 0) for (let i = 0; i < 12; i++) {
-    const x = 0.05 + (x1 - 0.1) * i / 11, t = tras.findLastIndex((p) => p[0] <= x), p = tras[Math.min(t, tras.length - 2)], q = tras[Math.min(t, tras.length - 2) + 1], z = p[1] + (x - p[0]) * (q[1] - p[1]) / (q[0] - p[0]);
-    const [X, Z] = [(x - x0) * k, (z - zt) * k]; s += `<path d="M${X} ${Z - 20}V${Z - 3}m-3 -5l3 5l3 -5" stroke="#c62828" fill="none"/>`;
+  s += `</g><polyline points="${P(tras)}" fill="none" stroke="#5d4037" stroke-width="1.6"/><polygon points="${P(m.pts)}" fill="#c9ccd1" stroke="#6a1b7a" stroke-width="1.8"/>`;
+  m.camadas.forEach((c, i) => { const t = Math.max(i ? c.z_topo : Math.max(0, zf), 0); if (t < zb - 0.05 * H) s += `<text x="${px(x1) - 4}" y="${pz(t) + 14}" text-anchor="end">${esc(c.nome)}</text>`; });
+  const linha = (x, z, u, v, cor) => { s += `<line x1="${x}" y1="${z}" x2="${u}" y2="${v}" stroke="${cor}" marker-start="url(#mv)" marker-end="url(#mv)"/>`; };
+  const guia = (x, z, u, v, cor) => { s += `<line x1="${x}" y1="${z}" x2="${u}" y2="${v}" stroke="${cor}" stroke-width=".6"/>`; };
+  const V = "#1b7a3d", N = "#222", caixa = (id, x, z, antes = "", depois = "", v = null) => C.push({ id, x, z, antes, depois, v });
+  // muro
+  const xe = px(x0) - 34, xd = px(m.xr) + 26;
+  for (const c of m.cotas_muro) {
+    const id = "g." + c.campo, [ax, az, bx, bz] = [px(c.a[0]), pz(c.a[1]), px(c.b[0]), pz(c.b[1])];
+    if (c.tipo === "h") { const z = az - 14; guia(ax, az, ax, z - 3, V); guia(bx, az, bx, z - 3, V); linha(ax, z, bx, z, V); caixa(id, (ax + bx) / 2, z - 12); }
+    else if (c.tipo === "hb") { const z = az - (c.campo === "k4" ? -14 : 14); guia(ax, az, ax, z, V); guia(bx, az, bx, z, V); linha(ax, z, bx, z, V); caixa(id, (ax + bx) / 2, z + (c.campo === "k4" ? 12 : -12)); }
+    else if (c.tipo === "v") { guia(ax, az, xe - 3, az, V); guia(bx, bz, xe - 3, bz, V); linha(xe, az, xe, bz, V); caixa(id, xe, (az + bz) / 2); }
+    else if (c.tipo === "vd") { guia(ax, az, xd + 3, az, V); guia(bx, bz, xd + 3, bz, V); linha(xd, az, xd, bz, V); caixa(id, xd + 28, (az + bz) / 2); }
+    else if (c.campo === "s2") caixa(id, (ax + bx) / 2, (az + bz) / 2 + 13, "1:"); else caixa(id, (ax + bx) / 2, (az + bz) / 2, "", ":1");
   }
-  m.pts.forEach((p, i) => { const [x, y] = S(p).split(",").map(Number); s += `<circle cx="${x}" cy="${y}" r="2.6" fill="#0d1b7a"/><text x="${x + 5}" y="${y - 4}" fill="#0d1b7a">${i + 1}</text>`; });
-  $("secao").innerHTML = s + "</svg>";
+  // totais (calculados)
+  const zB = pz(Math.max(m.zr, m.zt)) + 36, xH = xe - 42;
+  guia(px(m.xt), pz(m.zt), px(m.xt), zB + 3, N); guia(px(m.xr), pz(m.zr), px(m.xr), zB + 3, N); linha(px(m.xt), zB, px(m.xr), zB, N);
+  s += `<text x="${(px(m.xt) + px(m.xr)) / 2}" y="${zB + 13}" text-anchor="middle">B = ${br(m.B)}</text>`;
+  linha(xH, pz(0), xH, pz(Math.max(m.zr, m.zt)), N); s += `<text x="${xH - 4}" y="${pz(m.zr / 2)}" text-anchor="middle" transform="rotate(-90 ${xH - 4} ${pz(m.zr / 2)})">${br(Math.max(m.zr, m.zt))}</text>`;
+  // terreno
+  const zT = pz(zt) - 14;
+  for (const c of m.cotas_terreno) {
+    const id = "t." + c.campo, [ax, az, bx, bz] = [px(c.a[0]), pz(c.a[1]), px(Math.min(c.b[0], x1)), pz(c.tipo === "i" && c.b[0] > x1 ? c.a[1] + (c.b[1] - c.a[1]) * (x1 - c.a[0]) / (c.b[0] - c.a[0]) : c.b[1])];
+    if (c.tipo === "th") { const z = zT - 26; guia(ax, az, ax, z - 3, V); guia(bx, bz, bx, z - 3, V); linha(ax, z, bx, z, V); caixa(id, (ax + bx) / 2, z - 12); }
+    else if (c.tipo === "tv") { const x = Math.max(ax, bx) + 16; guia(ax, az, x, az, V); guia(bx, bz, x, bz, V); linha(x, az, x, bz, V); caixa(id, x + 26, (az + bz) / 2); }
+    else caixa(id, (ax + bx) / 2, (az + bz) / 2 - 2, "1:");
+  }
+  if (caso.terreno.h > 0) { const x = px(m.terreno[0][0]) + 14; linha(x, pz(0), x, pz(m.terreno[0][1]), V); caixa("t.h", x + 28, pz(m.terreno[0][1] / 2)); }
+  // água, sobrecarga e frente
+  for (const [q, h, xa, xb] of [["c.h1", m.h1, 0, x1], ["c.h2", m.h2, x0, m.xt]]) if (h < zb) {
+    s += `<polyline points="${P([[xa, h], [xb, h]])}" stroke="#1565c0" stroke-width="1.4" stroke-dasharray="7 4"/>`; caixa(q, q === "c.h1" ? px(x1) - 48 : px((xa + xb) / 2), pz(h) + 12, "NA ");
+  }
+  if (m.q > 0) {
+    for (let i = 0; i < 12; i++) {
+      const x = 0.05 + (x1 - 0.1) * i / 11, t = Math.max(0, Math.min(tras.findLastIndex((p) => p[0] <= x), tras.length - 2)), p = tras[t], q = tras[t + 1], z = p[1] + (x - p[0]) * (q[1] - p[1]) / (q[0] - p[0] || 1);
+      const [X, Z] = [px(x), pz(z)]; s += `<path d="M${X} ${Z - 18}V${Z - 3}m-3 -5l3 5l3 -5" stroke="#c62828" fill="none"/>`;
+    }
+    caixa("c.q", px(x1) - 34, pz(zf) - 28, "q ");
+  }
+  if (m.ff_h > 0) { const x = px(x0) + 14; linha(x, pz(m.zf), x, pz(m.zt), V); caixa("f.h", x + 28, pz((m.zf + m.zt) / 2)); }
+  m.pts.forEach((p) => { s += `<circle cx="${px(p[0])}" cy="${pz(p[1])}" r="2.4" fill="#6a1b7a"/>`; });
+  // caixas: afasta as que se sobrepõem
+  const LG = 54, AL = 20, postas = [];
+  for (const c of C) {
+    c.x = Math.max(LG / 2 + 2, Math.min(W - LG / 2 - 2, c.x)); c.w = LG + (c.antes.length > 2 ? 16 : 0);
+    let melhor = null;
+    for (const [dx, dz] of [[0, 0], [0, -AL], [0, AL], [LG, 0], [-LG, 0], [LG, -AL], [-LG, -AL], [LG, AL], [-LG, AL], [0, -2 * AL], [0, 2 * AL], [2 * LG, 0]]) {
+      const x = c.x + dx, z = c.z + dz;
+      if (x < LG / 2 || x > W - LG / 2 || z < 8 || z > Hh - 8) continue;
+      if (!postas.some((q) => Math.abs(q.x - x) < (q.w + c.w) / 2 && Math.abs(q.z - z) < AL)) { melhor = [x, z]; break; }
+    }
+    if (melhor) [c.x, c.z] = melhor;
+    postas.push(c);
+  }
+  const ed = document.activeElement, foco = ed?.dataset?.cota, texto = ed?.value, sel = foco && [ed.selectionStart, ed.selectionEnd];
+  div.style.height = Hh + "px";
+  div.innerHTML = s + "</svg>" + C.map((c) => {
+    const [o, f] = c.id.split("."), v = (o === "c" ? caso : alvos()[o])[f];
+    return `<label class="cota" style="left:${c.x}px;top:${c.z}px" title="${esc(nomeCota(c.id))}">${c.antes}<input inputmode="decimal" data-cota="${c.id}" aria-label="${esc(nomeCota(c.id))}" value="${br(v)}">${c.depois}</label>`;
+  }).join("");
+  if (foco) { const i = div.querySelector(`[data-cota="${foco}"]`); if (i) { i.focus(); i.value = texto; i.setSelectionRange(...sel); } }      // não perde o que está sendo digitado
 }
+const alvos = () => ({ g: caso.geometria, t: caso.terreno, f: caso.ff });
+function nomeCota(id) {
+  const [o, f] = id.split("."), l = o === "g" ? achar(cat.formas, caso.geometria.forma).campos : o === "t" ? achar(cat.terrenos, caso.terreno.forma).campos : [];
+  return `${f}: ${achar(l, f)?.rotulo ?? { "c.h1": "nível d'água atrás", "c.h2": "nível d'água na frente", "c.q": "sobrecarga (kPa)", "f.h": "espessura de solo na frente", "t.h": "profundidade do terreno abaixo do topo do muro" }[id]}`;
+}
+$("secao").addEventListener("change", (e) => {
+  const id = e.target.dataset.cota; if (!id) return;
+  const v = Number(e.target.value.trim().replace(",", ".")), [o, f] = id.split(".");
+  if (e.target.value.trim() === "" || !isFinite(v)) { secao(ultimo); return; }
+  (o === "c" ? caso : alvos()[o])[f] = v;
+  const campo = document.querySelector(`#entrada [data-${o}="${f}"]`); if (campo) campo.value = v;      // mesmo valor no formulário
+  mudou();
+});
+$("secao").addEventListener("keydown", (e) => { if (e.key === "Enter") e.target.dispatchEvent(new Event("change", { bubbles: true })); });
+$("secao").addEventListener("focusin", (e) => { if (e.target.select) e.target.select(); });
+addEventListener("resize", () => { if (ultimo) secao(ultimo); });
 const situacao = (b) => `<span class="${b ? "ok" : "nok"}">${b ? "atende" : "não atende"}</span>`;
 function mostrarResultado(r) {
   $("veredito").textContent = r.ok ? "atende a tudo" : "não atende"; $("veredito").className = r.ok ? "ok" : "nok";
@@ -165,7 +242,7 @@ function mostrarResultado(r) {
   if (r.instavel) L.push(`<tr><td>Tombamento</td><td>${br(r.FS_o)}</td><td>≥ ${br(r.exigido.FS_o)}</td><td>${situacao(false)}</td></tr>`);
   else {
     lin("Tombamento", r.FS_o, r.exigido.FS_o, v.tombamento); lin("Deslizamento", r.FS_s, r.exigido.FS_s, v.deslizamento);
-    lin("Excentricidade e/d", r.e_rel, r.exigido.e_adm, v.excentricidade, 3, "≤"); lin("Capacidade de carga", r.FS_b, r.exigido.FS_b, v.capacidade);
+    lin("Excentricidade e/B", r.e_rel, r.exigido.e_adm, v.excentricidade, 3, "≤"); lin("Capacidade de carga", r.FS_b, r.exigido.FS_b, v.capacidade);
     L.push(`<tr><td>Tensões nas seções do muro</td><td>${r.secoes.filter((s) => s.ok).length} de ${r.secoes.length}</td><td>todas</td><td>${situacao(v.secoes)}</td></tr>`);
   }
   if (r.global) lin("Estabilidade global (Bishop)", r.global.FS, r.exigido.FS_g, r.global.ok); else L.push('<tr><td>Estabilidade global</td><td colspan="3">sem círculo válido na busca</td></tr>');
@@ -180,9 +257,9 @@ $("otimizar").onclick = async () => {
   $("otimizar").disabled = true; $("msg-otim").textContent = "calculando"; $("alternativas").innerHTML = "";
   try {
     const o = await api("/api/otimizar", { caso });
-    $("msg-otim").textContent = `${o.combinacoes} seções calculadas, ${o.passam_muro} passam nas verificações do muro.`;
+    $("msg-otim").textContent = `${o.combinacoes} seções calculadas, ${o.passam_muro} passam nas verificações do muro.` + (o.invalidas ? ` ${o.invalidas} não formam uma seção válida.` : "");
     if (!o.alternativas.length) { $("alternativas").innerHTML = '<p class="nok">Nenhuma seção das faixas passa em tudo. Aumente os máximos.</p>'; return; }
-    $("alternativas").innerHTML = `<table><tr>${o.campos.map((c) => `<th>${c}</th>`).join("")}<th>área (m²)</th><th>tomb.</th><th>desl.</th><th>base</th><th>e/d</th><th>global</th><th></th></tr>` +
+    $("alternativas").innerHTML = `<table><tr>${o.campos.map((c) => `<th>${c}</th>`).join("")}<th>área (m²)</th><th>tomb.</th><th>desl.</th><th>base</th><th>e/B</th><th>global</th><th></th></tr>` +
       o.alternativas.map((a, i) => `<tr>${o.campos.map((c) => `<td>${br(a.geometria[c])}</td>`).join("")}<td>${br(a.area, 3)}</td><td>${br(a.FS_o)}</td><td>${br(a.FS_s)}</td><td>${br(a.FS_b)}</td><td>${br(a.e_rel, 3)}</td><td>${br(a.FS_g)}</td><td><button data-usar="${i}">Usar esta</button></td></tr>`).join("") + "</table>";
     $$("[data-usar]").forEach((b) => { b.onclick = () => { Object.assign(caso.geometria, o.alternativas[b.dataset.usar].geometria); mostrarForma(); mudou(); $("msg-otim").textContent = "Seção levada para a aba Muro."; }; });
   } catch (e) { $("msg-otim").innerHTML = `<span class="nok">${esc(e.message)}</span>`; } finally { $("otimizar").disabled = false; }

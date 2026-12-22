@@ -52,7 +52,8 @@ def croqui(caso):
     c = C.normalizar(caso)
     s = C.seccao(c["geometria"])
     return {"pts": s["pts"], "face": s["face"], "terreno": c["terreno_pts"], "xt": s["xt"], "zt": s["zt"], "xr": s["xr"], "zr": s["zr"], "B": s["B"],
-            "zf": s["zt"] - c["ff"]["h"], "h1": c["h1"], "h2": c["h2"], "q": c["q"], "camadas": [{k: cm[k] for k in ("nome", "z_topo", "z_base")} for cm in c["camadas"]]}
+            "zf": s["zt"] - c["ff"]["h"], "h1": c["h1"], "h2": c["h2"], "q": c["q"], "cotas_muro": formas.cotas(c["geometria"], s), "cotas_terreno": terrenos.cotas(c["terreno"], c["terreno_pts"]), "ff_h": c["ff"]["h"],
+            "camadas": [{k: cm[k] for k in ("nome", "z_topo", "z_base")} for cm in c["camadas"]]}
 
 
 def resumo(caso):
@@ -143,9 +144,16 @@ class Tratador(BaseHTTPRequestHandler):
         self.send_error(404)
 
 
+class Servidor(ThreadingHTTPServer):
+    allow_reuse_address = False            # no Windows, True deixaria dois programas na mesma porta
+
+
 def servir(porta=8796, abrir=True):
-    srv = ThreadingHTTPServer(("127.0.0.1", porta), Tratador)
     url = f"http://127.0.0.1:{porta}/"
+    try:
+        srv = Servidor(("127.0.0.1", porta), Tratador)
+    except OSError:
+        raise SystemExit(f"A porta {porta} já está em uso. Se o programa já está aberto, use {url}; senão, rode com --porta outro número.") from None
     print(f"Muro de gravidade: {url} (feche esta janela para encerrar)", flush=True)
     if abrir:
         webbrowser.open(url)

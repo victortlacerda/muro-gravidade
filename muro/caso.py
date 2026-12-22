@@ -100,7 +100,8 @@ def _geometria(g0):
         g = {"forma": f}
         for k in formas.FORMAS[f]["campos"]:
             incl = k[0] == "s"
-            g[k] = round(_num(g0, k, "geometria", positivo=k in ("k1", "k2", "k3"), minimo=0.0, padrao=0.0 if incl else None), 2)
+            # o GEO5 recusa medida k igual a zero: para muro sem talão ou sem ponta existe outra figura
+            g[k] = round(_num(g0, k, "geometria", positivo=not incl, minimo=0.0, padrao=0.0 if incl else None), 2)
     try:
         s = formas.seccao(g)
     except (ValueError, IndexError, ZeroDivisionError) as e:

@@ -59,7 +59,7 @@ def rel(t):
 
 def descricao(c):
     t = c["terreno"]
-    f = lambda v: f"{v:.2f}".replace(".", ",")  # noqa: E731
+    f = lambda v: f"{v:.2f}".replace(".", ",").replace("-", "−")  # noqa: E731
     nome, campos = FORMAS[t["forma"]]
     if t["forma"] == "geral":
         val = "; ".join(f"({f(x)}; {f(z)})" for x, z in t["pontos"])
@@ -67,3 +67,45 @@ def descricao(c):
         val = ", ".join(f"1:s = 1:{f(t[k])}" if k == "s" else f"{k} = {f(t[k])} m" for k in campos)
     n = "por pontos" if t["forma"] == "geral" else f"figura {t['forma'] + 1}"
     return f"{nome[0].lower()}{nome[1:]} ({n}{', ' + val if val else ''})" + (f", {f(t['h'])} m abaixo do topo do muro" if t["h"] else "")
+
+
+def cotas(t, pts):
+    """Cotas editáveis do terreno, no mesmo formato de formas.cotas (th: horizontal acima do terreno; tv: vertical)."""
+    f = t["forma"]
+    if f in (0, "geral"):
+        return []
+    p, out = pts, []
+
+    def h(k, a, b):
+        out.append({"campo": k, "tipo": "th", "a": a, "b": b})
+
+    def v(k, a, b):
+        out.append({"campo": k, "tipo": "tv", "a": a, "b": b})
+    if f in (1, 2, 3):
+        if f != 1:
+            h("d", p[0], p[1])
+        return out + [{"campo": "s", "tipo": "i", "a": p[0], "b": p[1]}]
+    # pontos sem os trechos de comprimento zero: refaz pelas medidas
+    x = p[0][0]
+    z = p[0][1]
+    sub = 1 if f in (7, 8) else -1
+    q = [(x, z)]
+    for k in ("x1", "x2", "x3", "x4"):
+        if k in t:
+            q.append((q[-1][0] + t[k], 0.0))
+    zs = [z, z] + ([z + sub * t["z1"]] * 2 if f != 8 else [])
+    if f in (5, 6):
+        zs.append(z - t["z1"] + t["z2"] * (1 if f == 5 else -1))
+    q = [(a[0], b) for a, b in zip(q, zs)]
+    for i, k in enumerate(k for k in ("x1", "x2", "x3", "x4") if k in t):
+        if t[k] > 0:
+            h(k, q[i], q[i + 1])
+    if f == 8:
+        v("z1", q[1], (q[1][0], z + t["z1"]))
+    else:
+        v("z1", q[1], q[2])
+    if f in (5, 6):
+        v("z2", q[3], q[4])
+    if f == 9:
+        v("z2", q[3], (q[3][0], q[3][1] + t["z2"]))
+    return out

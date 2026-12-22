@@ -10,6 +10,7 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt  # noqa: E402
 import numpy as np  # noqa: E402
 
+from . import formas  # noqa: E402
 from .calculo import Atras  # noqa: E402
 from .caso import SEM_AGUA  # noqa: E402
 
@@ -42,7 +43,7 @@ def base_desenho(ax, c, s, at, lim=None, nomes=True):
     zf = s["zt"] - c["ff"]["h"]
     tras = [p for p in at.terreno if p[0] < x1] + [(x1, float(at.z_terreno(x1)))]
     # contorno do solo: frente até a face, muro por cima, terreno de trás
-    contorno = [(x0, zf), (0.0, zf), (0.0, 0.0)] + tras + [(x1, zb), (x0, zb)]
+    contorno = [(x0, zf), (x_face(s, zf), zf)] + [p for p in s["face"][::-1] if p[1] < zf - 1e-9] + [(0.0, 0.0)] + tras + [(x1, zb), (x0, zb)]
     clip = plt.Polygon(contorno, closed=True, transform=ax.transData, facecolor="none", edgecolor="none")
     ax.add_patch(clip)
     topo = min(z for _, z in tras)
@@ -75,7 +76,7 @@ def base_desenho(ax, c, s, at, lim=None, nomes=True):
         ax.plot(xs, ys - dz, color=TERRA, lw=0.9)
         for x, z in zip(xs, ys):
             ax.annotate("", (x, z - 0.01 * zb), (x, z - dz), arrowprops=dict(arrowstyle="-|>", color=TERRA, lw=0.8, mutation_scale=7))
-        ax.text(xs[-4], ys[-4] - dz * 1.15, f"q = {br(c['q'], 1)} kPa", color=TERRA, ha="center", va="bottom", fontsize=9)
+        ax.text(xs[-4], ys.min() - dz * 1.15, f"q = {br(c['q'], 1)} kPa", color=TERRA, ha="center", va="bottom", fontsize=9)
     ax.set_xlim(x0, x1)
     ax.set_ylim(zb, min(topo, 0) - 0.2 * zb)
     ax.set_aspect("equal")
@@ -108,6 +109,41 @@ def _salvar(fig, arq):
     return str(arq)
 
 
+def _cotas_forma(ax, g, s, d):
+    """Cotas com o nome do campo do GEO5 (k1 a k9, s1 a s4), nos mesmos lugares do desenho editável da interface."""
+    caixa = dict(facecolor="white", edgecolor="none", alpha=0.85, pad=0.8)
+    xe, xd = s["xt"] - 1.6 * d, max(x for x, _ in s["pts"]) + (3.4 if "s4" in g else 1.0) * d
+    fino = dict(color="black", lw=0.5, zorder=7)
+    for q in formas.cotas(g, s):
+        (x0, z0), (x1, z1), k = q["a"], q["b"], q["campo"]
+        nome = f"{k} = {br(g[k])}"
+        if q["tipo"] == "i":
+            v = "vertical" if k != "s2" and not g[k] else "horizontal" if not g[k] else f"1:{br(g[k])}" if k == "s2" else f"{br(g[k])}:1"
+            if k == "s2":
+                ax.text((x0 + x1) / 2, (z0 + z1) / 2 + 0.25 * d, f"{k} {v}", ha="center", va="top", fontsize=7.5, zorder=9)
+            else:
+                esq = x0 <= s["face"][0][0] + 1e-9 and k == "s1"
+                ax.text((x0 + x1) / 2 + (-0.15 if esq else 0.15) * d, (z0 + z1) / 2, f"{k} {v}", ha="right" if esq else "left", va="center",
+                        fontsize=7.5, bbox=caixa, zorder=9)
+        elif q["tipo"] in ("h", "hb"):
+            alto = {"k1": 1.0 if "k7" in g and "k9" in g else 0.45, "k7": 0.35}.get(k, 0.35) * d
+            z = z0 + (0.9 * d if k == "k4" else -alto)
+            for x in (x0, x1):
+                ax.plot([x, x], [z0, z], **fino)
+            cota(ax, (x0, z), (x1, z), "", fs=8)
+            curta = x1 - x0 < 1.6 * d
+            ax.text(x1 + 0.1 * d if curta and k in ("k6", "k7") else x0 - 0.1 * d if curta and k == "k5" else (x0 + x1) / 2, z - (0 if curta and k in ("k5", "k6", "k7") else 0.1 * d), nome,
+                    ha="left" if curta and k in ("k6", "k7") else "right" if curta and k == "k5" else "center",
+                    va="center" if curta and k in ("k5", "k6", "k7") else "bottom", fontsize=7.5, bbox=caixa, zorder=9)
+        else:
+            x = xe if q["tipo"] == "v" else xd
+            for a, z in ((x0, z0), (x1, z1)):
+                ax.plot([a, x], [z, z], **fino)
+            cota(ax, (x, z0), (x, z1), "", fs=8)
+            ax.text(x + (-0.12 if q["tipo"] == "v" else 0.12) * d, (z0 + z1) / 2, nome, ha="right" if q["tipo"] == "v" else "left", va="center",
+                    fontsize=7.5, bbox=caixa, zorder=9)
+
+
 def secao(c, s, arq):
     """Seção do muro com cotas de todos os vértices (projeções horizontais e verticais)."""
     at = Atras(c)
@@ -115,7 +151,12 @@ def secao(c, s, arq):
     H, d = s["zr"], 0.09 * s["zr"]
     base_desenho(ax, c, s, at, (s["xt"] - 0.45 * H, s["xr"] + 0.75 * H, 1.5 * H))
     xs = sorted({round(x, 3) for x, _ in s["pts"]})
-    zc = H + 1.6 * d
+    zc = max(H, s["zt"]) + 2.1 * d
+    if c["geometria"]["forma"] != "geral":
+        _cotas_forma(ax, c["geometria"], s, d)
+        if c["geometria"]["forma"] != 10:                    # no trapézio, k4 já é a largura da base
+            cota(ax, (s["xt"], zc), (s["xr"], zc), f"B = {br(s['B'])} m")
+        return _salvar(fig, arq)
     for i, (a, b) in enumerate(zip(xs[:-1], xs[1:])):
         if b - a > 0.02:
             cota(ax, (a, zc), (b, zc), "", fs=8)
@@ -139,8 +180,8 @@ def empuxos(c, r, arq):
     s, at = r["seccao"], Atras(c)
     fig, (ax, ax2) = plt.subplots(1, 2, figsize=(9.2, 4.8), gridspec_kw={"width_ratios": [1.35, 1]})
     base_desenho(ax, {**c, "q": 0}, s, at, nomes=False)
-    if r["cunha"]:
-        ax.add_patch(plt.Polygon(r["cunha"]["poligono"], closed=True, facecolor="#ffb74d", edgecolor="#e65100", lw=1.2, alpha=0.75, zorder=4.5))
+    for cu in r["cunhas"]:
+        ax.add_patch(plt.Polygon(cu["poligono"], closed=True, facecolor="#ffb74d", edgecolor="#e65100", lw=1.2, alpha=0.75, zorder=4.5))
     H = s["zr"]
     fmax = max(math.hypot(f["Fx"], f["Fz"]) for f in r["forcas"])
     cores = {"Weight - wall": "#212121", "Weight - earth wedge": "#e65100", "Active pressure": TERRA, "q": "#ad1457",
@@ -171,7 +212,8 @@ def empuxos(c, r, arq):
     ax2.plot(ps, zs, color=TERRA, lw=1.6, label="componente horizontal do empuxo ativo (com q)")
     i = int(np.argmax(ps))
     ax2.plot(ps[i], zs[i], "o", color=TERRA, ms=5)
-    ax2.annotate(f"máx. {br(ps[i])} kPa\nz = {br(zs[i])} m", (ps[i], zs[i]), textcoords="offset points", xytext=(-8, 14), ha="right", fontsize=9)
+    ax2.annotate(f"máx. {br(ps[i])} kPa\nz = {br(zs[i])} m", (ps[i], zs[i]), textcoords="offset points", xytext=(9, 12), ha="left", va="center", fontsize=9)
+    ax2.set_xlim(0, 1.6 * max(max(ps), 1e-6))
     if c["h1"] < s["zr"]:
         zw = [c["h1"], min(max(c["h2"], c["h1"]), H), H]
         pw = [0, 10 * (zw[1] - zw[0]), 10 * (zw[1] - zw[0])]

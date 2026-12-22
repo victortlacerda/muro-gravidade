@@ -8,4 +8,4 @@
  "fundacao": {"tipo": "profile"}, "R_modo": "calculada", "tensao": "rectangle",
  "FS_o": 2.0, "FS_s": 1.5, "FS_b": 3.0, "FS_g": 1.5, "e_adm": 0.333,
  "material": {"tipo": "concreto", "fck": 20, "gama_f": 1.4}, "juntas": [],
- "otimizador": {"k5_min": 0.2, "k5_max": 1.6, "k5_passo": 0.2, "k6_min": 0, "k6_max": 1.6, "k6_passo": 0.2}}
+ "otimizador": {"k5_min": 0.2, "k5_max": 1.6, "k5_passo": 0.2, "k6_min": 0.2, "k6_max": 1.6, "k6_passo": 0.2}}

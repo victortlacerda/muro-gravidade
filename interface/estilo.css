@@ -27,7 +27,10 @@ header select { display:inline-block; width:auto; margin:0; }
 table { border-collapse:collapse; font-size:13px; margin:6px 0; } th, td { border-bottom:1px solid var(--linha); padding:4px 6px; text-align:right; } th { font-weight:600; vertical-align:bottom; }
 th:first-child, td:first-child { text-align:left; } td input:not([type=checkbox]) { margin:0; min-width:64px; } td input[type=text] { min-width:120px; } .rolar { overflow-x:auto; }
 .vista { padding:10px 14px; min-width:0; } .vista-topo { display:flex; justify-content:space-between; gap:10px; align-items:baseline; }
-#v3d { width:100%; height:300px; display:block; cursor:grab; touch-action:none; } #secao svg { width:100%; height:auto; max-height:320px; display:block; }
+#v3d { width:100%; height:300px; display:block; cursor:grab; touch-action:none; } #secao { position:relative; overflow:hidden; } #secao svg { display:block; }
+.cota { position:absolute; transform:translate(-50%,-50%); display:flex; align-items:center; font-size:11px; color:var(--verde); background:#fffffff0; border:1px dashed #8fbf9f; border-radius:3px; padding:0 2px; white-space:pre; line-height:16px; }
+.cota input:not([type=checkbox]) { width:36px; margin:0; padding:0; border:0; background:none; color:inherit; font-size:11px; text-align:center; line-height:16px; }
+.cota:hover, .cota:focus-within { border:1px solid var(--verde); background:#eaf6ee; z-index:3; }
 .ok { color:var(--verde); font-weight:600; } .nok, .erro { color:var(--vermelho); font-weight:600; }
 .erro { background:#fff; border:1px solid var(--vermelho); border-radius:6px; padding:8px 12px; margin:0; }
 #log { background:#f6f8fa; border:1px solid var(--linha); padding:8px; max-height:220px; overflow:auto; font-size:12px; white-space:pre-wrap; }
