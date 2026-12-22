@@ -98,7 +98,10 @@ class Geo5:
                             w.close()
                         except Exception:  # noqa: BLE001
                             pass
-                self.main.close()
+                import win32con
+                import win32gui
+                # PostMessage e não main.close(): o close() do pywinauto desiste quando aparece o "salvar?"
+                win32gui.PostMessage(self.main.handle, win32con.WM_CLOSE, 0, 0)
                 t0 = time.time()
                 while self.proc.poll() is None and time.time() - t0 < timeout:
                     mb = self._visivel("TMsgBox")

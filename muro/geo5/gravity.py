@@ -1,0 +1,221 @@
+"""GEO5 Gravity Wall: leva o caso, calcula e lê o relatório.
+
+1. Sheeting Check: File > Import > GEO5 XML (perfil_xml.py) e Edit > Copy data;
+2. Gravity Wall: Edit > Paste data into new project;
+3. na tela: Geometry (forma nº 10), Material (peso próprio), Terrain, FF resistance, Foundation, Water (subpressão);
+4. Bearing cap. (R e forma do diagrama) e Dimensioning (Wall stem check);
+5. File > Print document em texto; o programa confere que o relatório tem a seção e os solos do caso."""
+from __future__ import annotations
+
+import re
+import time
+from pathlib import Path
+
+from ..caso import SEM_AGUA, seccao
+from . import driver as G
+from . import trava
+from .perfil_xml import gerar_xml
+
+G.MODULOS.setdefault("gravity_wall", ("GravityWall_5_EN.exe", ".gtz"))
+INPUT = {"Geometry": 3, "Material": 4, "Foundation": 8, "Terrain": 9, "Water": 10, "FF resistance": 12}   # posição no menu Input
+ANALYSIS = {"Verification": 1, "Bearing cap.": 2, "Dimensioning": 3}
+FORMA = 9                    # forma nº 10 do quadro Geometry: fuste inclinado dos dois lados, ponta e talão
+FF_ITEM = {"passive": 0, "at rest": 1, "reduced": 2}
+
+
+class Tela:
+    def __init__(self, g):
+        self.g = g
+
+    def quadro(self, nome):
+        menu, k = ("%i", INPUT[nome]) if nome in INPUT else ("%a", ANALYSIS[nome])
+        if not self.g._menu([menu], self.g._popup_aberto):
+            raise G.ErroGeo5(f"O menu do quadro {nome} não abriu")
+        self.g.main.type_keys("{DOWN}" * k + "{ENTER}", set_foreground=True)
+        t0 = time.time()
+        while time.time() - t0 < 15:
+            time.sleep(0.4)
+            for c in self.g.main.descendants():
+                if c.class_name().startswith("TSubForm") and c.is_visible() and c.window_text().strip() == nome:
+                    time.sleep(0.4)
+                    self.sub = c
+                    return
+        raise G.ErroGeo5(f"O quadro {nome} do Gravity Wall não abriu")
+
+    def _ctrl(self, classe):
+        cs = [c for c in self.sub.descendants() if c.class_name() == classe and c.is_visible()]
+        return sorted(cs, key=lambda c: (c.rectangle().top, c.rectangle().left))
+
+    def campos(self, so_ativos=True):
+        return [c for c in self._ctrl("TEnvTextInputControl") if c.is_enabled() or not so_ativos]
+
+    def figura(self, k):
+        """Botão k da fileira de figuras do alto do quadro (formas do muro, terreno, frente)."""
+        bs = [c for c in self._ctrl("TEnvButton") if not c.window_text()]
+        y = min(c.rectangle().top for c in bs)
+        fila = sorted([c for c in bs if c.rectangle().top - y < 12], key=lambda c: c.rectangle().left)
+        fila[k].click()
+        time.sleep(1)
+
+    def lista(self, k, item):
+        d = self._ctrl("TEnvDropDown")[k]
+        d.set_focus()
+        time.sleep(0.2)
+        d.type_keys("{HOME}" + "{DOWN}" * item, set_foreground=False)
+        time.sleep(0.7)
+
+    def digitar(self, campo, v):
+        campo.click()
+        campo.type_keys("^a{BACKSPACE}" + f"{v:.2f}".replace(".", ",") + "{TAB}", set_foreground=True)
+        time.sleep(0.25)
+        self.erro()
+
+    def erro(self):
+        m = self.g._visivel("TMsgBox")
+        if m is not None:
+            txt = " ".join(c.window_text() for c in m.descendants() if c.window_text()).strip()
+            self.g._responder(m, ("OK",))
+            raise G.ErroGeo5(f"O GEO5 recusou um valor: {txt[:300]}")
+
+
+def preencher(g, c):
+    t, ge = Tela(g), c["geometria"]
+    t.quadro("Geometry")
+    t.figura(FORMA)
+    todos = t.campos(so_ativos=False)
+    cols = sorted({x.rectangle().left for x in todos})
+    if len(cols) != 3:
+        raise G.ErroGeo5(f"Geometry: esperava 3 colunas de campos e achei {len(cols)}")
+    por = [[x for x in todos if x.rectangle().left == cx] for cx in cols]
+    alvo = {"k1": por[0][0], "k2": por[0][1], "k3": por[0][2], "k5": por[0][4], "k6": por[1][0],
+            "s1": por[2][0], "s2": por[2][1], "s3": por[2][2]}
+    for k, campo in alvo.items():
+        t.digitar(campo, ge[k])
+    t.quadro("Material")
+    t.digitar(t.campos()[0], c["gama_muro"])
+    if c["s_terreno"]:
+        t.quadro("Terrain")
+        t.figura(1)
+        t.digitar(t.campos()[1], c["s_terreno"])          # campo 0: profundidade do terreno; 1: Slope 1:s
+    if c["ff"]["tipo"] != "nao":
+        t.quadro("FF resistance")
+        t.figura(1)
+        t.lista(0, FF_ITEM[c["ff"]["tipo"]])
+        t.lista(1, 1 + [cm["nome"] for cm in c["camadas"]].index(c["ff"]["solo"]))    # a lista começa com "(not assigned)"
+        t.digitar(t.campos()[0], c["ff"]["h"])
+        t.digitar(t.campos()[1], c["ff"]["f"])
+    f = c["fundacao"]
+    if f["tipo"] != "profile":
+        t.quadro("Foundation")
+        t.lista(0, 1)
+        t.lista(1, 0 if f["tipo"] == "angle" else 1)
+        t.digitar(t.campos()[0], f["psi"] if f["tipo"] == "angle" else f["mu"])
+        t.digitar(t.campos()[1], f["a"])
+    if c["uplift"] == "linear" and c["h1"] < seccao(ge)["zr"]:
+        t.quadro("Water")
+        t.lista(0, 1)
+    return t
+
+
+def rodar(c, R, destino, pasta_exe=None, log=print):
+    """c: caso normalizado; R: capacidade de carga última (kPa) usada pelo app. Devolve os resultados lidos."""
+    destino = Path(destino)
+    destino.mkdir(parents=True, exist_ok=True)
+    s = seccao(c["geometria"])
+    xml = gerar_xml(c, s["zr"], destino / "perfil_entrada.xml")
+    pasta = {"pasta": pasta_exe} if pasta_exe else {}
+    with trava.usar(log):
+        sc = G.Geo5("sheeting_check", log=log, **pasta)
+        try:
+            sc.abrir()
+            sc.importar_xml(xml)
+            sc.copiar_dados()
+        finally:
+            sc.fechar()
+        g = G.Geo5("gravity_wall", log=log, **pasta)
+        fotos = {}
+
+        def foto(nome):
+            try:
+                from .foto import foto as tirar
+                arq = destino / f"geo5_{nome}.png"
+                im = tirar(g.main.handle)
+                im.crop((8, 8, im.width - 8, im.height - 8)).save(arq)
+                fotos[nome] = str(arq)
+            except Exception as e:  # noqa: BLE001
+                log(f"  (print {nome} não saiu: {e})")
+        try:
+            g.abrir()
+            g.colar_dados_novo()
+            log("Preenchendo a seção do muro no Gravity Wall")
+            t = preencher(g, c)
+            t.quadro("Geometry")
+            foto("geometria")
+            t.quadro("Bearing cap.")
+            t.lista(0, 0 if c["tensao"] == "rectangle" else 1)
+            t.digitar(t.campos()[0], round(R, 2))
+            foto("base")
+            t.quadro("Dimensioning")
+            t.lista(0, 0)
+            foto("fuste")
+            t.quadro("Verification")
+            foto("verificacao")
+            arq = g.exportar_relatorio(destino / "gravity_wall_relatorio.txt")
+            try:
+                g.salvar_como(destino / "gravity_wall.gtz")
+            except Exception as e:  # noqa: BLE001
+                log(f"  (projeto do Gravity Wall não salvo: {e})")
+        finally:
+            g.fechar()
+    r = ler_relatorio(G.ler_relatorio(arq))
+    r["fotos"], r["relatorio"] = fotos, str(arq)
+    conferir_entrada(c, s, r)
+    return r
+
+
+# ------------------------------------------------------------------ relatório
+def _f(x):
+    return float(x.strip().replace(",", "."))
+
+
+def _v(rot, txt):
+    m = re.search(rot + r"\s*=\s*(-?[\d.,]+)", txt)
+    return _f(m.group(1)) if m else None
+
+
+def _forcas(bloco):
+    out = []
+    for ln in bloco.splitlines():
+        c = ln.split("\t")
+        if len(c) >= 6 and re.fullmatch(r"\s*-?[\d,.]+\s*", c[1]):
+            out.append({"nome": c[0].strip(), "Fx": _f(c[1]), "z": _f(c[2]), "Fz": _f(c[3]), "x": _f(c[4])})
+    return out
+
+
+def ler_relatorio(txt):
+    v = txt.find("\nVerification No.")
+    b = txt.find("\nBearing capacity of foundation soil", v)
+    d = txt.find("\nDimensioning No.", b)
+    if min(v, b, d) < 0:
+        raise G.ErroGeo5("O relatório do Gravity Wall veio incompleto (faltam Verification, Bearing capacity ou Dimensioning)")
+    vb, bb, db = txt[v:b], txt[b:d], txt[d:]
+    m = re.search(r"Geometry of structure\s*\n[^\n]*\n[^\n]*\n(.*?)\nThe origin", txt, re.S)
+    pts = [tuple(_f(x) for x in ln.split("\t")[1:3]) for ln in m.group(1).splitlines()] if m else []
+    m = re.search(r"Basic soil parameters\s*\n[^\n]*\n[^\n]*\n(.*?)\n(?:All soils|Soil parameters)", txt, re.S)
+    solos = [ln.split("\t")[1].strip() for ln in m.group(1).splitlines() if ln.split("\t")[0].strip().isdigit()] if m else []
+    sfs = [_f(x) for x in re.findall(r"Safety factor = ([\d.,]+)", vb)]
+    r = re.search(r"\n1\t(-?[\d.,]+)\t(-?[\d.,]+)\t(-?[\d.,]+)\t(-?[\d.,]+)\t(-?[\d.,]+)", bb)
+    return {"pontos": pts, "solos": solos, "forcas": _forcas(vb), "Mres": _v(r"Mres", vb), "Movr": _v(r"Movr", vb),
+            "Hres": _v(r"Hres", vb), "Hact": _v(r"Hact", vb), "FS_o": sfs[0] if sfs else None, "FS_s": sfs[1] if len(sfs) > 1 else None,
+            "N": _f(r.group(2)) if r else None, "e_rel": _f(r.group(4)) if r else None, "sigma": _v(r"Max\. stress at footing bottom\s+σ", bb),
+            "FS_b": _v(r"Safety factor", bb), "fuste": _forcas(db),
+            "req": {"FS_o": _v(r"SFo", txt), "FS_s": _v(r"SFs", txt), "FS_b": _v(r"SFb", txt)}}
+
+
+def conferir_entrada(c, s, r):
+    """O relatório tem de ser do caso: mesma seção e mesmos solos (se o Copy data falhar, o GEO5 cola o anterior)."""
+    if sorted(set(r["solos"])) != sorted(cm["nome"] for cm in c["camadas"]):
+        raise G.ErroGeo5(f"O Gravity Wall recebeu outros solos ({r['solos']})")
+    perto = [any(abs(a - x) < 0.0101 and abs(b - z) < 0.0101 for a, b in r["pontos"]) for x, z in s["pts"]]
+    if not all(perto):
+        raise G.ErroGeo5(f"O Gravity Wall ficou com outra seção: {r['pontos']}")

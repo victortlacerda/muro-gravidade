@@ -1,14 +1,11 @@
-"""Arquivo GEO5 XML com o perfil do caso, para levar ao Earth Pressures.
+"""Arquivo GEO5 XML com o perfil do caso (solos, camadas, sobrecarga e nível d'água), para levar ao Gravity Wall.
 
-O Earth Pressures não importa XML. O caminho é: o Sheeting Check importa este XML (File > Import > GEO5 XML
-file into data), copia os dados (Edit > Copy data) e o Earth Pressures cola num projeto novo (Edit > Paste data
-into new project). O Paste leva Project, Settings, Soils, Surcharge, Earthquake, Profile, Assign, Terrain e Water.
+O Gravity Wall não importa XML. O caminho é: o Sheeting Check importa este arquivo (File > Import > GEO5 XML file into
+data), copia os dados (Edit > Copy data) e o Gravity Wall cola num projeto novo (Edit > Paste data into new project),
+que leva Project, Settings, Soils, Surcharge, Earthquake, Profile, Assign, Terrain, Water, FF resistance e Backfill.
+A seção do muro, o terreno inclinado, a frente e a fundação são preenchidos na tela (gravity.py).
 
-O arquivo parte de modelos/sheeting_check_brasil.xml, exportado do próprio GEO5 2024 com o conjunto de
-configurações "Brasil". Daqui sai só o que o Earth Pressures usa: os solos (γ, γsat, φ, c, δ = 0), o perfil, a
-sobrecarga e o nível d'água. O resto do modelo (parede, módulo kh, ν, Eoed) fica como veio do GEO5, ou com os
-valores do app quando o caso vem de um app: o Earth Pressures não recebe nem usa nenhum deles.
-"""
+O arquivo parte de modelos/sheeting_check_brasil.xml, exportado do próprio GEO5 com as configurações "Brasil"."""
 from __future__ import annotations
 
 import copy
@@ -16,7 +13,6 @@ import uuid
 import xml.etree.ElementTree as ET
 from pathlib import Path
 
-COMPRIMENTO_INICIAL = 5.0     # comprimento da parede num projeto novo do Earth Pressures (m)
 MODELO = Path(__file__).resolve().parent / "modelos" / "sheeting_check_brasil.xml"
 
 SOLO_NAO_COESIVO = "{84BCBB38-8265-46BA-BC75-F152554A0131}"
@@ -50,9 +46,8 @@ def _val(e, tag, valor):
     x.set("Value", valor)
 
 
-def gerar_xml(c, destino):
-    """c: caso normalizado (caso.normalizar). Uma etapa só, com o terreno da frente no topo (o Earth Pressures
-    calcula um lado só; a frente vira um caso à parte, caso.frente)."""
+def gerar_xml(c, zr, destino):
+    """c: caso normalizado (caso.normalizar), com zr = profundidade do bordo de trás da base."""
     arv = ET.parse(MODELO)
     raiz = arv.getroot()
     solos = raiz.find("Soils")
@@ -70,7 +65,7 @@ def gerar_xml(c, destino):
         pr[P["gamma_sat"]].set("Float", numE(cm["gamma_sat"], "Force_kN/Length_m^3"))
         pr[P["phi"]].set("Float", numE(cm["phi"], "Angle_deg"))
         pr[P["c"]].set("Float", numE(cm["c"], "Stress_kPa"))
-        pr[P["delta"]].set("Float", numE(0.0, "Angle_deg"))       # parede lisa (δ = 0), como nos apps
+        pr[P["delta"]].set("Float", numE(cm["delta"], "Angle_deg"))
         if "nu" in cm:
             pr[P["nu"]].set("Float", numE(cm["nu"], "Dimensionless"))
         pr[P["tipo"]].set("Enum", SOLO_NAO_COESIVO)                # repouso: K0 = 1 − sen φ
@@ -116,15 +111,15 @@ def gerar_xml(c, destino):
         pf.append(q)
         z += cm["espessura"]
     w = st.find("Water1D")
-    if c["zw"] >= c["L"]:
+    if c["h1"] >= zr:
         w.find("Water1D_Type").set("InputType", AGUA_NENHUMA)
         w.find("Water1D_Type").set("Comment", "water_none")
     else:
         w.find("Water1D_Type").set("InputType", AGUA_ATRAS_E_FRENTE)
         w.find("Water1D_Type").set("Comment", "water_impermeable2")
-        _val(w, "Water1D_DepthBehind", num(c["zw"], "Length_m"))
-        # na frente, abaixo da ponta: o GEO5 mostra a água inteira do lado considerado (sem descontar a da frente)
-        _val(w, "Water1D_DepthFront", num(max(c["L"], COMPRIMENTO_INICIAL), "Length_m"))
+        _val(w, "Water1D_DepthBehind", num(c["h1"], "Length_m"))
+        # sem água na frente: NA 1 m abaixo do fundo da base, onde não age no muro
+        _val(w, "Water1D_DepthFront", num(c["h2"] if c["h2"] < 1e3 else zr + 1, "Length_m"))
     _val(st.find("FrontFace1D"), "FrontFace1D_DepthTerrain", num(0.0, "Length_m"))
     for tag in ("Earthquake1D", "CalculationParamsPhase", "Terrain1D", "Water1D", "FrontFace1D", "PressureDetermPhase"):
         x = st.find(tag)
