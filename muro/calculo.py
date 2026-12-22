@@ -50,20 +50,14 @@ def kac_coulomb(phi, delta, alfa, beta, ka):
     return math.cos(phi) * math.cos(beta) * (1 + math.tan(alfa) * math.tan(beta)) / (1 + math.sin(phi + delta + alfa - beta))
 
 
-def angulo_cunha(phi, beta, c=0.0, gama=0.0, h=0.0, q=0.0):
+def angulo_cunha(phi, beta):
     """Ângulo ϑas do plano da cunha com a horizontal: ϑas = 90° + φ' − ϑa, com ϑa = φ' + ε (plano de ruptura ativo,
-    fórmula do GEO5 com α = 0 e δ = β; sem coesão e terreno horizontal dá 45° + φ'/2). Terreno mais íngreme que φ' entra
-    com β = φ', como no empuxo: sem coesão, o plano fica vertical."""
+    fórmula do GEO5 com α = 0 e δ = β; terreno horizontal dá 45° + φ'/2). A coesão não entra: com c = 5 kPa o GEO5 manteve o
+    ângulo do solo sem coesão. Terreno mais íngreme que φ' entra com β = φ', e o plano fica vertical."""
     beta = max(min(beta, phi), -0.9 * phi)               # em -φ' o plano ficaria a φ' e o Ka tenderia a infinito
-    al, de, B = 0.0, beta, 0.0
-    if c > 0 and gama * h > 0:
-        B = 2 * c * math.cos(al) * math.cos(beta - al) * math.cos(phi) / (
-            gama * h * math.cos(beta - al) + 2 * q * math.cos(al) * math.cos(beta) / (gama * h))
     s = math.sin(phi - beta)
-    M = math.sqrt((s * math.cos(beta - al) + B) * (math.sin(phi + de) * math.cos(al + de) + B))
-    eps = math.atan2(math.cos(phi - al) * s * math.cos(al + de) + B * math.cos(phi - beta - al - de),
-                     math.sin(phi - al) * s * math.cos(al + de) + B * math.sin(phi - beta - al - de) + M)
-    return math.pi / 2 - eps
+    M = math.sqrt(s * math.cos(beta) * math.sin(phi + beta) * math.cos(beta))
+    return math.pi / 2 - math.atan2(math.cos(phi) * s * math.cos(beta), math.sin(phi) * s * math.cos(beta) + M)
 
 
 # ------------------------------------------------------------------ perfil atrás do muro
@@ -95,12 +89,13 @@ class Atras:
         terreno de baixo (regra tirada dos resultados do GEO5)."""
         return degrau[1] + (degrau[0] - x) * math.tan(math.pi / 4 + phi / 2)
 
-    def linhas(self, x, phi, z):
+    def linhas(self, x, phi, z, inc=0.0):
         """Retas do terreno vistas por um paramento cujo topo está em x: [(z0, β, fator de Ka, 'max' | 'min')], com z0 a
-        cota em que o prolongamento da reta corta o paramento. Trecho mais íngreme que o anterior soma empuxo (envoltória
+        cota em que o prolongamento da reta corta o paramento. inc: dx/dz do paramento inclinado. Trecho mais íngreme que o anterior soma empuxo (envoltória
         pelo maior); menos íngreme limita (pelo menor). β > φ: reta a φ, com Ka·tan β/tan φ (ajuda do GEO5, "Distribution
         of Earth Pressures in case of Broken Terrain"). z: profundidade do ponto, que decide de que lado de cada degrau ele está."""
         out, ant = [], None
+        z0r0 = self.z_terreno(x)
         ini, fim = self.trecho(x), len(self.trechos)
         for d in self.degraus:
             if d[2] <= ini:
@@ -116,7 +111,7 @@ class Atras:
                 f, b = math.tan(b) / math.tan(phi), phi - 1e-6
             b = max(b, -phi)                       # descida mais íngreme que φ: conta como φ (mais empuxo; evita Ka sem sentido)
             x0r, z0r = (x, self.z_terreno(x)) if x0 < x else (x0, z0)
-            out.append((z0r + math.tan(b) * (x0r - x), b, f, "ini" if ant is None else "max" if m > ant else "min"))
+            out.append(((z0r + math.tan(b) * (x0r - x + z0r0 * inc)) / (1 + math.tan(b) * inc), b, f, "ini" if ant is None else "max" if m > ant else "min"))
             ant = m
         return out
 
@@ -147,16 +142,16 @@ def x_em(linha, z):
     return linha[-1][0]
 
 
-def cunha(c, s, at, canto, beta=None):
+def cunha(c, s, at, canto):
     """Plano da cunha de terra que sobe do canto (vértice do tardoz) até encontrar o tardoz ou o terreno. None se o
-    lado do tardoz acima do canto é mais íngreme que o plano (não há cunha). beta: inclinação do terreno que dá o ângulo do
-    plano; sem ela, a do terreno logo acima do ponto."""
+    lado do tardoz acima do canto é mais íngreme que o plano (não há cunha). O ângulo sai da fórmula do GEO5 com o β equivalente do
+    terreno."""
     tz = s["tardoz"]
     (xa, za), (xb, zb) = tz[canto - 1], tz[canto]
     if xb - xa <= 1e-9 or zb <= at.z_terreno(xb) + 1e-9:      # sem saliência ou acima do terreno
         return None
     cm = camada(at.cams, zb - 1e-6)
-    th = angulo_cunha(math.radians(cm["phi"]), math.atan(at.trechos[at.trecho(xb)][2]) if beta is None else beta, cm["c"], cm["gamma"], zb, c["q"])
+    th = angulo_cunha(math.radians(cm["phi"]), at.beta)      # se há cunha ou não, o GEO5 decide com o terreno junto ao muro
     if math.atan2(zb - za, xb - xa) >= th - 1e-9:
         return None
     x, zt = tz[canto]
@@ -164,8 +159,8 @@ def cunha(c, s, at, canto, beta=None):
     for _ in range(200):
         cm = camada(at.cams, z - 1e-6)
         topo = cm["z_topo"] if cm is not at.cams[0] else -1e9
-        b = math.atan(at.trechos[at.trecho(x)][2]) if beta is None else beta
-        th = angulo_cunha(math.radians(cm["phi"]), b, cm["c"], cm["gamma"], zt, c["q"])
+        b = beta_equivalente(at, math.radians(cm["phi"]), *tz[canto])
+        th = angulo_cunha(math.radians(cm["phi"]), b)
         t = math.tan(th)
         cand = []                                     # (altura vencida, tipo); plano: x(h) = x − h/t, z(h) = z − h
         for (x0, z0), (x1, z1) in zip(tz[:canto], tz[1:canto + 1]):
@@ -195,66 +190,33 @@ def cunha(c, s, at, canto, beta=None):
     raise ArithmeticError("a cunha de terra não encontrou o muro nem o terreno")
 
 
+def beta_equivalente(at, phi, x, z):
+    """Inclinação única que representa o terreno quebrado no ângulo do plano da cunha que sai de (x, z): a da reta que vai do
+    terreno junto ao muro até o ponto em que o raio a 45° + φ'/2, saindo de (x, z) para trás, encontra o terreno. Regra
+    deduzida dos relatórios do GEO5 (GEO5.md); com terreno reto é a própria inclinação."""
+    x0, z0 = at.terreno[0]
+    t = math.tan(math.pi / 4 + phi / 2)
+    pts = [tuple(p) for p in at.terreno]
+    m = at.trechos[-1][2]
+    pts.append((max(pts[-1][0], x) + 1e4, pts[-1][1] - m * (max(pts[-1][0], x) + 1e4 - pts[-1][0])))
+    d = lambda p: p[1] - (z - t * (p[0] - x))              # > 0: o ponto está abaixo do raio  # noqa: E731
+    for p, q in zip(pts, pts[1:]):
+        if q[0] <= x:
+            continue
+        dp, dq = d(p), d(q)
+        if dq >= 0:
+            f = 0.0 if dp >= 0 else dp / (dp - dq)
+            xe, ze = p[0] + f * (q[0] - p[0]), p[1] + f * (q[1] - p[1])
+            return math.atan2(z0 - ze, xe - x0) if xe - x0 > 1e-9 else 0.0
+    return math.atan(m)
+
+
 def segmentos(c, s, at):
-    """Paramento de cálculo e cunhas de terra. Com o terreno reto, o plano de cada cunha tem o ângulo da fórmula do GEO5. Com
-    o terreno quebrado não há uma inclinação única: vale o plano que dá o maior empuxo horizontal de solo e sobrecarga, que é
-    o do GEO5 (medido) e o mais desfavorável. A busca é feita no β que entra na fórmula do ângulo."""
-    seg, cunhas = _segmentos(c, s, at, {})
-    ms = [t[2] for t in at.trechos]
-    if not at.degraus and max(ms) - min(ms) < 1e-9:
-        return seg, cunhas
-    betas, lim = {}, math.radians(max(cm["phi"] for cm in at.cams))
-    fundo = -0.9 * math.radians(min(cm["phi"] for cm in at.cams))      # com β = -φ' o plano fica a φ' e o Ka de Coulomb tende a infinito
-    b0, b1 = max(math.atan(min(ms)), fundo), min(math.atan(max(ms)), lim)
-    if at.degraus:
-        b0 = fundo
-    b0, b1 = min(b0, 0.0), max(b1, 0.0)
-    for i in range(len(s["tardoz"]) - 1, 0, -1):          # de baixo para cima, cada canto com a sua cunha
-        if s["tardoz"][i][0] - s["tardoz"][i - 1][0] <= 1e-9:
-            continue
-
-        def H(b):
-            sg, cs = _segmentos(c, s, at, {**betas, i: b})
-            if not any(cu["canto"] == i for cu in cs):
-                return -1.0                                    # o tardoz é mais íngreme que o plano: não há cunha
-            return sum(t["Fx"] for t in pressoes(c, at, sg))
-        n = 16
-        bs = [b0 + (b1 - b0) * k / n for k in range(n + 1)]
-        hs = [H(b) for b in bs]
-        # só máximos de verdade: no limite b0 = fundo o empuxo cresce sem sentido físico (plano quase paralelo ao terreno)
-        ks = [k for k in range(n + 1) if (k == n or hs[k] >= hs[k + 1]) and (hs[k] >= hs[k - 1] if k else b0 > fundo)]
-        ks = [k for k in ks if hs[k] > 0]
-        if not ks:
-            continue
-        k = max(ks, key=lambda k: hs[k])
-        if k and hs[k - 1] < 0:                                # o pior plano é menos íngreme que o tardoz: sem cunha
-            betas[i] = bs[k - 1]
-            continue
-        u, v = bs[max(k - 1, 0)], bs[min(k + 1, n)]
-        g = (math.sqrt(5) - 1) / 2
-        p, q = v - g * (v - u), u + g * (v - u)
-        hp, hq = H(p), H(q)
-        for _ in range(12):
-            if hp > hq:
-                v, q, hq = q, p, hp
-                p = v - g * (v - u)
-                hp = H(p)
-            else:
-                u, p, hp = p, q, hq
-                q = u + g * (v - u)
-                hq = H(q)
-        h, b = max(((hs[k], bs[k]), (hp, p), (hq, q)))
-        if h > H(None) + 1e-9:
-            betas[i] = b
-    return _segmentos(c, s, at, betas)
-
-
-def _segmentos(c, s, at, betas):
     """Paramento de cálculo, de cima para baixo: [(x0, z0, x1, z1, 'real' | 'cunha')], e as cunhas de terra."""
     tz, seg, cunhas = s["tardoz"], [], []
     i, fim = len(tz) - 1, tz[-1]                       # sobe o tardoz; fim: ponto de baixo do trecho atual
     while i > 0:
-        cu = cunha(c, s, at, i, betas.get(i)) if fim == tz[i] else None
+        cu = cunha(c, s, at, i) if fim == tz[i] else None
         if cu is None:
             seg.append((*tz[i - 1], *fim, "real"))
             i, fim = i - 1, tz[i - 1]
@@ -286,13 +248,14 @@ def pressoes(c, at, seg):
         if z1 - z0 < 1e-9:
             continue
         alfa = math.atan2(x1 - x0, z1 - z0)
+        inc = (x1 - x0) / (z1 - z0) if tipo == "real" else 0.0      # no plano da cunha o GEO5 mede as retas na vertical do topo
         zq = set(at.quebras(z0, z1))
         for cm in at.cams:
             f = math.radians(cm["phi"])
             zd = [at.z_degrau(xp, f, d) for d in at.degraus]
             zq |= {z for z in zd if z0 + 1e-9 < z < z1 - 1e-9}
             for zz in [z0] + [z + 1e-6 for z in zd]:
-                zq |= {L[0] for L in at.linhas(xp, f, zz) if z0 + 1e-9 < L[0] < z1 - 1e-9}
+                zq |= {L[0] for L in at.linhas(xp, f, zz, inc) if z0 + 1e-9 < L[0] < z1 - 1e-9}
         zq = sorted(zq)
         for a, b in zip(zq[:-1], zq[1:]):
             if b - a < 1e-9:
@@ -301,7 +264,7 @@ def pressoes(c, at, seg):
             phi = math.radians(cm["phi"])
             delta = phi if tipo == "cunha" else math.radians(cm["delta"])
             ret = []                                  # por reta do terreno: tensões vertical e horizontal nos extremos
-            for zt0, beta, f, modo in at.linhas(xp, phi, (a + b) / 2):
+            for zt0, beta, f, modo in at.linhas(xp, phi, (a + b) / 2, inc):
                 if (a + b) / 2 < zt0:
                     ret.append((0.0, 0.0, (0.0, 0.0), (0.0, 0.0), zt0, beta, modo))
                     continue
@@ -531,6 +494,10 @@ def calcular(c):
         ativo += [(p["Fx"], p["Fz"], p["x"], p["z"]), (-fx, -fz, xq, zq)]
     forcas.append(_forca("Active pressure", ativo, xt, zt))
     if c["q"] > 0:
+        for cu in cunhas:                      # q sobre a terra que o plano da cunha separa do terreno
+            if cu["fim"] == "terreno" and cu["pts"][-1][0] > 1e-9:
+                xf, zf = cu["pts"][-1]
+                sobre.append((0.0, c["q"] * xf, xf / 2, zf / 2))
         forcas.append(_forca("q", sobre, xt, zt))
     if c["h1"] < s["zr"]:
         faces = [(*a, *b) for a, b in zip(s["tardoz"], s["tardoz"][1:]) if b[1] > a[1] + 1e-9]

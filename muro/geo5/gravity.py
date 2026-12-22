@@ -72,18 +72,30 @@ class Tela:
         d = self._ctrl("TEnvDropDown")[k]
         d.set_focus()
         time.sleep(0.2)
-        d.type_keys("{HOME}" + "{DOWN}" * item, set_foreground=False)
-        time.sleep(0.7)
+        for tecla in ["{HOME}"] + ["{DOWN}"] * item:       # uma por vez: com o PC ocupado o GEO5 perde teclas seguidas
+            d.type_keys(tecla, set_foreground=False)
+            time.sleep(0.3)
+        time.sleep(0.5)
 
     def digitar(self, campo, v):
-        campo.click()
-        campo.type_keys("^a{BACKSPACE}" + f"{v:.2f}".replace(".", ",") + "{TAB}", set_foreground=True)
-        time.sleep(0.25)
-        try:
-            self.erro()
-        except G.ErroGeo5:
-            self.g.main.type_keys("{ESC}", set_foreground=True)      # desfaz o valor recusado e libera os menus
-            raise
+        """Digita e relê a caixa: com o PC ocupado o GEO5 perde teclas e fica com o valor antigo."""
+        for k in range(4):
+            campo.click()
+            time.sleep(0.15)
+            campo.type_keys("{HOME}+{END}{DEL}^a{BACKSPACE}" + f"{v:.2f}".replace(".", ",") + "{TAB}", set_foreground=True)
+            time.sleep(0.4)
+            try:
+                self.erro()
+            except G.ErroGeo5:
+                self.g.main.type_keys("{ESC}", set_foreground=True)      # desfaz o valor recusado e libera os menus
+                if k >= 1:
+                    raise
+                time.sleep(0.5)
+                continue
+            x = mostrado(campo)
+            if x is None or abs(x - round(v, 2)) < 0.006:
+                return
+        raise G.ErroGeo5(f"O GEO5 ficou com {x} num campo em que o app digitou {v:.2f}")
 
     def erro(self):
         m = self.g._visivel("TMsgBox")
@@ -91,6 +103,14 @@ class Tela:
             txt = " ".join(c.window_text() for c in m.descendants() if c.window_text()).strip()
             self.g._responder(m, ("OK",))
             raise G.ErroGeo5(f"O GEO5 recusou um valor: {txt[:300]}")
+
+
+def mostrado(campo):
+    """Valor que a caixa mostra: o texto fica na moldura (TEnvTextInput) em volta do controle."""
+    try:
+        return float(campo.parent().window_text().replace(".", "").replace(",", "."))
+    except ValueError:
+        return None
 
 
 def _janela(g, titulo, espera=8):
@@ -125,8 +145,15 @@ def por_pontos(t, figura, pts):
                     key=lambda c: (c.rectangle().top // 12, c.rectangle().left))
         for campo, v in zip(cs, (x, z)):
             campo.click()
-            campo.type_keys("^a{BACKSPACE}" + f"{v:.2f}".replace(".", ",") + "{TAB}", set_foreground=True)
-            time.sleep(0.2)
+            for _ in range(4):
+                campo.type_keys("{HOME}+{END}{DEL}^a{BACKSPACE}" + f"{v:.2f}".replace(".", ",") + "{TAB}", set_foreground=True)
+                time.sleep(0.3)
+                x = mostrado(campo)
+                if x is None or abs(x - round(v, 2)) < 0.006:
+                    break
+                campo.click()
+            else:
+                raise G.ErroGeo5(f"A janela New point ficou com {x} num campo em que o app digitou {v:.2f}")
         [b for b in w.descendants() if b.window_text().strip("& ") == "Add"][0].click()
         time.sleep(0.6)
         t.erro()
@@ -278,9 +305,10 @@ def rodar(c, R, destino, pasta_exe=None, log=print):
             raise
         finally:
             g.fechar()
-    r = ler_relatorio(G.ler_relatorio(arq))
+    txt = G.ler_relatorio(arq)
+    r = ler_relatorio(txt)
     r["fotos"], r["relatorio"] = fotos, str(arq)
-    conferir_entrada(c, s, r)
+    conferir_entrada(c, s, r, txt)
     return r
 
 
@@ -323,10 +351,41 @@ def ler_relatorio(txt):
             "req": {"FS_o": _v(r"SFo", txt), "FS_s": _v(r"SFs", txt), "FS_b": _v(r"SFb", txt)}}
 
 
-def conferir_entrada(c, s, r):
+def conferir_entrada(c, s, r, txt=""):
     """O relatório tem de ser do caso: mesma seção e mesmos solos (se o Copy data falhar, o GEO5 cola o anterior)."""
     if sorted(set(r["solos"])) != sorted(cm["nome"] for cm in c["camadas"]):
         raise G.ErroGeo5(f"O Gravity Wall recebeu outros solos ({r['solos']})")
-    perto = [any(abs(a - x) < 0.0101 and abs(b - z) < 0.0101 for a, b in r["pontos"]) for x, z in s["pts"]]
+    h = c["terreno"]["h"]                       # com o terreno abaixo do topo, o relatório conta z a partir do terreno
+    perto = [any(abs(a - x) < 0.0101 and min(abs(b - z), abs(b + h - z)) < 0.0101 for a, b in r["pontos"]) for x, z in s["pts"]]
     if not all(perto):
         raise G.ErroGeo5(f"O Gravity Wall ficou com outra seção: {r['pontos']}")
+    if not txt:
+        return
+    ruim = []
+    m = re.search(r"Terrain profile\s*\n(?:Depth[^\n]*\n)?No\.[^\n]*\n[^\n]*\n(.*?)\nOrigin", txt, re.S)
+    if m:                                       # terrenos 1:s, plano e com altura são descritos em palavras
+        pts = [tuple(_f(x) for x in ln.split("\t")[1:3]) for ln in m.group(1).splitlines()]
+        x0, z0 = c["terreno_pts"][0]
+        z_em = lambda q, x: next((a[1] + (b[1] - a[1]) * (x - a[0]) / (b[0] - a[0]) for a, b in zip(q, q[1:]) if a[0] <= x <= b[0] and b[0] > a[0]), q[-1][1])  # noqa: E731
+        meus = [(x - x0, z - z0) for x, z in c["terreno_pts"]]
+        if any(abs(z_em(meus, x + 1e-6) - z_em(pts, x + 1e-6)) > 0.02 for x, _ in pts[:-1]):
+            ruim.append(f"terreno {pts}")
+    elif c["terreno"]["forma"] in (1, 2, 3):
+        for rot, k in ((r"slope 1:\s*([\d,]+)", "s"), (r"(?:embankment|excavation) length is ([\d,]+)", "d")):
+            m = re.search(rot, txt)
+            if m and k in c["terreno"] and abs(_f(m.group(1)) - c["terreno"][k]) > 0.011:
+                ruim.append(f"terreno {k} = {m.group(1)}")
+    ff, f = c["ff"], c["fundacao"]
+    if ff["tipo"] != "nao":
+        m = re.search(r"Soil on front face of the structure - ([^\n]+)", txt)
+        if not m or m.group(1).strip() != ff["solo"]:
+            ruim.append(f"solo da frente {m.group(1).strip() if m else '(nenhum)'}")
+        m = re.search(r"Soil thickness in front of structure\s+h\s+=\s+([\d,]+)", txt)
+        if not m or abs(_f(m.group(1)) - ff["h"]) > 0.011:
+            ruim.append("espessura do solo da frente")
+    if f["tipo"] == "mu":
+        m = re.search(r"Friction coefficient base-soil\s+μ\s+=\s+([\d,]+)", txt)
+        if not m or abs(_f(m.group(1)) - f["mu"]) > 0.006:
+            ruim.append("atrito da base μ")
+    if ruim:
+        raise G.ErroGeo5("O Gravity Wall não recebeu os dados do caso (" + "; ".join(ruim) + "). Rode de novo sem usar o teclado e o mouse.")

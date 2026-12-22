@@ -94,7 +94,7 @@ def documento(c, r, g, figs, geo=None, comp=None, otim=None):
     d.h(1, "Critérios")
     d.lista(["Empuxo ativo pela teoria de Coulomb, com coesão e sem tração no solo.",
              "Com talão, forma-se uma cunha de terra apoiada nele: o empuxo age no plano da cunha com atrito δ = φ′ e o peso da cunha entra como carga. "
-             "Com terreno quebrado, o plano adotado é o que dá o maior empuxo horizontal (solo mais sobrecarga).",
+             "Com terreno quebrado, o ângulo do plano usa a inclinação da reta que vai do terreno junto ao muro até o ponto em que o raio a 45° + φ′/2, saindo do canto do talão, encontra o terreno (regra do GEO5). A sobrecarga sobre a terra do talão entra como carga vertical.",
              "Terreno quebrado: envoltória dos empuxos de cada reta do terreno prolongada até o muro (GEO5, Distribution of Earth Pressures in case of Broken Terrain). Atrás de um degrau vertical que desce, o empuxo passa a ser o do terreno de baixo a partir da profundidade em que a reta a 45° + φ′/2, saindo da borda, encontra o paramento.",
              "Tombamento em torno do bordo da frente da base; deslizamento e tensões no plano da base.",
              "Capacidade de carga por Vesić (1975), com largura efetiva d − 2e e carga inclinada." if c["R_modo"] == "calculada" else
