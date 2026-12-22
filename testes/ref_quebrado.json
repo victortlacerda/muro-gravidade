@@ -1,0 +1,2031 @@
+{
+ "talao, terreno 1:3": {
+  "caso": {
+   "nome": "ref",
+   "geometria": {
+    "forma": "geral",
+    "pontos": [
+     [
+      0.0,
+      0.0
+     ],
+     [
+      0.4,
+      2.0
+     ],
+     [
+      2.4,
+      2.0
+     ],
+     [
+      2.4,
+      2.5
+     ],
+     [
+      -1.8,
+      2.5
+     ],
+     [
+      -1.8,
+      2.0
+     ],
+     [
+      -1.2,
+      2.0
+     ],
+     [
+      -0.8,
+      0.0
+     ]
+    ]
+   },
+   "gama_muro": 23,
+   "q": 0,
+   "h1": 1000,
+   "h2": 1000,
+   "R_modo": "informada",
+   "R": 300,
+   "FS_o": 1.5,
+   "FS_s": 1.3,
+   "FS_b": 1.5,
+   "FS_g": 1.5,
+   "e_adm": 0.333,
+   "material": {
+    "tipo": "concreto",
+    "fck": 20,
+    "gama_f": 1.4
+   },
+   "camadas": [
+    {
+     "nome": "Aterro",
+     "espessura": 4,
+     "gamma": 18,
+     "gamma_sat": 20,
+     "phi": 30,
+     "c": 0,
+     "delta": 0,
+     "E": 20,
+     "nu": 0.3
+    },
+    {
+     "nome": "Residual",
+     "espessura": 10,
+     "gamma": 19,
+     "gamma_sat": 20,
+     "phi": 32,
+     "c": 10,
+     "delta": 0,
+     "E": 40,
+     "nu": 0.3
+    }
+   ],
+   "terreno": {
+    "forma": 1,
+    "h": 0.0,
+    "s": 3.0
+   }
+  },
+  "geo5": {
+   "forcas": {
+    "Weight - wall": [
+     0.0,
+     103.5
+    ],
+    "Weight - earth wedge": [
+     0.0,
+     74.01
+    ],
+    "Active pressure": [
+     37.26,
+     31.35
+    ]
+   },
+   "FS_o": 13.56,
+   "FS_s": 3.24
+  }
+ },
+ "talao, sobe e fica plano": {
+  "caso": {
+   "nome": "ref",
+   "geometria": {
+    "forma": "geral",
+    "pontos": [
+     [
+      0.0,
+      0.0
+     ],
+     [
+      0.4,
+      2.0
+     ],
+     [
+      1.6,
+      2.0
+     ],
+     [
+      1.6,
+      2.5
+     ],
+     [
+      -1.65,
+      2.5
+     ],
+     [
+      -1.65,
+      2.0
+     ],
+     [
+      -1.2,
+      2.0
+     ],
+     [
+      -0.8,
+      0.0
+     ]
+    ]
+   },
+   "gama_muro": 23,
+   "q": 0,
+   "h1": 1000,
+   "h2": 1000,
+   "R_modo": "informada",
+   "R": 300,
+   "FS_o": 1.5,
+   "FS_s": 1.3,
+   "FS_b": 1.5,
+   "FS_g": 1.5,
+   "e_adm": 0.333,
+   "material": {
+    "tipo": "concreto",
+    "fck": 20,
+    "gama_f": 1.4
+   },
+   "camadas": [
+    {
+     "nome": "Aterro",
+     "espessura": 4,
+     "gamma": 18,
+     "gamma_sat": 20,
+     "phi": 30,
+     "c": 0,
+     "delta": 0,
+     "E": 20,
+     "nu": 0.3
+    },
+    {
+     "nome": "Residual",
+     "espessura": 10,
+     "gamma": 19,
+     "gamma_sat": 20,
+     "phi": 32,
+     "c": 10,
+     "delta": 0,
+     "E": 40,
+     "nu": 0.3
+    }
+   ],
+   "terreno": {
+    "forma": 2,
+    "h": 0.0,
+    "d": 2.0,
+    "s": 2.0
+   }
+  },
+  "geo5": {
+   "forcas": {
+    "Weight - wall": [
+     0.0,
+     92.57
+    ],
+    "Weight - earth wedge": [
+     0.0,
+     39.39
+    ],
+    "Active pressure": [
+     33.47,
+     29.09
+    ]
+   },
+   "FS_o": 8.9,
+   "FS_s": 2.78
+  }
+ },
+ "talao, desce e fica plano": {
+  "caso": {
+   "nome": "ref",
+   "geometria": {
+    "forma": "geral",
+    "pontos": [
+     [
+      0.0,
+      0.0
+     ],
+     [
+      0.6,
+      3.0
+     ],
+     [
+      1.6,
+      3.0
+     ],
+     [
+      1.6,
+      3.5
+     ],
+     [
+      -1.85,
+      3.5
+     ],
+     [
+      -1.85,
+      3.0
+     ],
+     [
+      -1.4,
+      3.0
+     ],
+     [
+      -0.8,
+      0.0
+     ]
+    ]
+   },
+   "gama_muro": 23,
+   "q": 0,
+   "h1": 1000,
+   "h2": 1000,
+   "R_modo": "informada",
+   "R": 300,
+   "FS_o": 1.5,
+   "FS_s": 1.3,
+   "FS_b": 1.5,
+   "FS_g": 1.5,
+   "e_adm": 0.333,
+   "material": {
+    "tipo": "concreto",
+    "fck": 20,
+    "gama_f": 1.4
+   },
+   "camadas": [
+    {
+     "nome": "Aterro",
+     "espessura": 4,
+     "gamma": 18,
+     "gamma_sat": 20,
+     "phi": 30,
+     "c": 0,
+     "delta": 0,
+     "E": 20,
+     "nu": 0.3
+    },
+    {
+     "nome": "Residual",
+     "espessura": 10,
+     "gamma": 19,
+     "gamma_sat": 20,
+     "phi": 32,
+     "c": 10,
+     "delta": 0,
+     "E": 40,
+     "nu": 0.3
+    }
+   ],
+   "terreno": {
+    "forma": 3,
+    "h": 0.0,
+    "d": 1.5,
+    "s": 2.0
+   }
+  },
+  "geo5": {
+   "forcas": {
+    "Weight - wall": [
+     0.0,
+     136.28
+    ],
+    "Weight - earth wedge": [
+     0.0,
+     15.65
+    ],
+    "Active pressure": [
+     26.26,
+     35.34
+    ]
+   },
+   "FS_o": 11.56,
+   "FS_s": 4.12
+  }
+ },
+ "talao longo, desce, com q": {
+  "caso": {
+   "nome": "ref",
+   "geometria": {
+    "forma": "geral",
+    "pontos": [
+     [
+      0.0,
+      0.0
+     ],
+     [
+      0.4,
+      2.0
+     ],
+     [
+      2.4,
+      2.0
+     ],
+     [
+      2.4,
+      2.5
+     ],
+     [
+      -1.4,
+      2.5
+     ],
+     [
+      -1.4,
+      2.0
+     ],
+     [
+      -0.8,
+      2.0
+     ],
+     [
+      -0.8,
+      0.0
+     ]
+    ]
+   },
+   "gama_muro": 23,
+   "q": 10,
+   "h1": 1000,
+   "h2": 1000,
+   "R_modo": "informada",
+   "R": 300,
+   "FS_o": 1.5,
+   "FS_s": 1.3,
+   "FS_b": 1.5,
+   "FS_g": 1.5,
+   "e_adm": 0.333,
+   "material": {
+    "tipo": "concreto",
+    "fck": 20,
+    "gama_f": 1.4
+   },
+   "camadas": [
+    {
+     "nome": "Aterro",
+     "espessura": 4,
+     "gamma": 18,
+     "gamma_sat": 20,
+     "phi": 30,
+     "c": 0,
+     "delta": 0,
+     "E": 20,
+     "nu": 0.3
+    },
+    {
+     "nome": "Residual",
+     "espessura": 10,
+     "gamma": 19,
+     "gamma_sat": 20,
+     "phi": 32,
+     "c": 10,
+     "delta": 0,
+     "E": 40,
+     "nu": 0.3
+    }
+   ],
+   "terreno": {
+    "forma": 3,
+    "h": 0.0,
+    "d": 1.5,
+    "s": 2.0
+   }
+  },
+  "geo5": {
+   "forcas": {
+    "Weight - wall": [
+     0.0,
+     89.7
+    ],
+    "Weight - earth wedge": [
+     0.0,
+     46.25
+    ],
+    "Active pressure": [
+     9.21,
+     11.2
+    ],
+    "q": [
+     5.86,
+     24.18
+    ]
+   },
+   "FS_o": 23.43,
+   "FS_s": 6.56
+  }
+ },
+ "talao, plano, sobe, com q": {
+  "caso": {
+   "nome": "ref",
+   "geometria": {
+    "forma": "geral",
+    "pontos": [
+     [
+      0.0,
+      0.0
+     ],
+     [
+      0.6,
+      3.0
+     ],
+     [
+      1.2,
+      3.0
+     ],
+     [
+      1.2,
+      3.5
+     ],
+     [
+      -2.0,
+      3.5
+     ],
+     [
+      -2.0,
+      3.0
+     ],
+     [
+      -1.4,
+      3.0
+     ],
+     [
+      -0.8,
+      0.0
+     ]
+    ]
+   },
+   "gama_muro": 23,
+   "q": 10,
+   "h1": 1000,
+   "h2": 1000,
+   "R_modo": "informada",
+   "R": 300,
+   "FS_o": 1.5,
+   "FS_s": 1.3,
+   "FS_b": 1.5,
+   "FS_g": 1.5,
+   "e_adm": 0.333,
+   "material": {
+    "tipo": "concreto",
+    "fck": 20,
+    "gama_f": 1.4
+   },
+   "camadas": [
+    {
+     "nome": "Aterro",
+     "espessura": 4,
+     "gamma": 18,
+     "gamma_sat": 20,
+     "phi": 30,
+     "c": 0,
+     "delta": 0,
+     "E": 20,
+     "nu": 0.3
+    },
+    {
+     "nome": "Residual",
+     "espessura": 10,
+     "gamma": 19,
+     "gamma_sat": 20,
+     "phi": 32,
+     "c": 10,
+     "delta": 0,
+     "E": 40,
+     "nu": 0.3
+    }
+   ],
+   "terreno": {
+    "forma": "geral",
+    "h": 0.0,
+    "pontos": [
+     [
+      0.0,
+      0.0
+     ],
+     [
+      1.0,
+      0.0
+     ],
+     [
+      3.0,
+      -1.0
+     ],
+     [
+      4.0,
+      -1.0
+     ]
+    ]
+   }
+  },
+  "geo5": {
+   "forcas": {
+    "Weight - wall": [
+     0.0,
+     133.4
+    ],
+    "Weight - earth wedge": [
+     0.0,
+     16.97
+    ],
+    "Active pressure": [
+     46.92,
+     42.7
+    ],
+    "q": [
+     14.38,
+     16.17
+    ]
+   },
+   "FS_o": 5.35,
+   "FS_s": 1.97
+  }
+ },
+ "tardoz inclinado, plano e sobe": {
+  "caso": {
+   "nome": "ref",
+   "geometria": {
+    "forma": "geral",
+    "pontos": [
+     [
+      0.0,
+      0.0
+     ],
+     [
+      1.4,
+      3.5
+     ],
+     [
+      -0.8,
+      3.0
+     ],
+     [
+      -0.8,
+      0.0
+     ]
+    ]
+   },
+   "gama_muro": 23,
+   "q": 0,
+   "h1": 1000,
+   "h2": 1000,
+   "R_modo": "informada",
+   "R": 300,
+   "FS_o": 1.5,
+   "FS_s": 1.3,
+   "FS_b": 1.5,
+   "FS_g": 1.5,
+   "e_adm": 0.333,
+   "material": {
+    "tipo": "concreto",
+    "fck": 20,
+    "gama_f": 1.4
+   },
+   "camadas": [
+    {
+     "nome": "Aterro",
+     "espessura": 4,
+     "gamma": 18,
+     "gamma_sat": 20,
+     "phi": 30,
+     "c": 0,
+     "delta": 0,
+     "E": 20,
+     "nu": 0.3
+    },
+    {
+     "nome": "Residual",
+     "espessura": 10,
+     "gamma": 19,
+     "gamma_sat": 20,
+     "phi": 32,
+     "c": 10,
+     "delta": 0,
+     "E": 40,
+     "nu": 0.3
+    }
+   ],
+   "terreno": {
+    "forma": "geral",
+    "h": 0.0,
+    "pontos": [
+     [
+      0.0,
+      0.0
+     ],
+     [
+      1.0,
+      0.0
+     ],
+     [
+      2.0,
+      -0.5
+     ],
+     [
+      4.0,
+      -1.5
+     ],
+     [
+      5.0,
+      -1.5
+     ]
+    ]
+   }
+  },
+  "geo5": {
+   "forcas": {
+    "Weight - wall": [
+     0.0,
+     108.1
+    ],
+    "Active pressure": [
+     68.66,
+     27.46
+    ]
+   },
+   "FS_o": 3.46,
+   "FS_s": 2.31
+  }
+ },
+ "exemplo do app": {
+  "caso": {
+   "nome": "Conferencia ex",
+   "obra": "Exemplo",
+   "autor": "",
+   "geometria": {
+    "forma": "geral",
+    "pontos": [
+     [
+      0.0,
+      0.0
+     ],
+     [
+      0.0,
+      3.2
+     ],
+     [
+      0.8,
+      3.2
+     ],
+     [
+      0.8,
+      4.0
+     ],
+     [
+      -2.04,
+      4.0
+     ],
+     [
+      -2.04,
+      3.2
+     ],
+     [
+      -1.24,
+      3.2
+     ],
+     [
+      -0.6,
+      0.0
+     ]
+    ]
+   },
+   "camadas": [
+    {
+     "nome": "Aterro",
+     "espessura": 4,
+     "gamma": 18,
+     "gamma_sat": 20,
+     "phi": 30,
+     "c": 0,
+     "delta": 0,
+     "E": 20,
+     "nu": 0.3
+    },
+    {
+     "nome": "Solo residual",
+     "gamma": 19,
+     "gamma_sat": 20,
+     "phi": 32,
+     "c": 10,
+     "delta": 0,
+     "E": 40,
+     "nu": 0.3
+    }
+   ],
+   "gama_muro": 23,
+   "q": 10,
+   "h1": null,
+   "h2": null,
+   "uplift": "not considered",
+   "ff": {
+    "tipo": "nao",
+    "h": 0.8,
+    "f": 0,
+    "solo": "Solo residual"
+   },
+   "fundacao": {
+    "tipo": "profile"
+   },
+   "R_modo": "calculada",
+   "tensao": "rectangle",
+   "FS_o": 2.0,
+   "FS_s": 1.5,
+   "FS_b": 3.0,
+   "FS_g": 1.5,
+   "e_adm": 0.333,
+   "material": {
+    "tipo": "concreto",
+    "fck": 20,
+    "gama_f": 1.4
+   },
+   "juntas": [],
+   "otimizador": {
+    "k5_min": 0.2,
+    "k5_max": 1.6,
+    "k5_passo": 0.2,
+    "k6_min": 0.2,
+    "k6_max": 1.6,
+    "k6_passo": 0.2
+   },
+   "terreno": {
+    "forma": "geral",
+    "h": 0.0,
+    "pontos": [
+     [
+      0.0,
+      0.0
+     ],
+     [
+      1.0,
+      0.0
+     ],
+     [
+      3.0,
+      -1.0
+     ],
+     [
+      4.0,
+      -1.0
+     ]
+    ]
+   }
+  },
+  "geo5": {
+   "forcas": {
+    "Weight - wall": [
+     0.0,
+     119.97
+    ],
+    "Weight - earth wedge": [
+     0.0,
+     15.44
+    ],
+    "Active pressure": [
+     61.66,
+     43.89
+    ],
+    "q": [
+     16.54,
+     12.54
+    ]
+   },
+   "FS_o": 3.08,
+   "FS_s": 1.85
+  }
+ },
+ "muro e terreno por pontos": {
+  "caso": {
+   "nome": "Conferencia pontos",
+   "obra": "Exemplo",
+   "autor": "",
+   "geometria": {
+    "forma": "geral",
+    "pontos": [
+     [
+      0.0,
+      0.0
+     ],
+     [
+      0.3,
+      1.5
+     ],
+     [
+      0.3,
+      3.2
+     ],
+     [
+      1.2,
+      3.2
+     ],
+     [
+      1.2,
+      4.0
+     ],
+     [
+      -2.0,
+      4.0
+     ],
+     [
+      -2.0,
+      3.2
+     ],
+     [
+      -1.2,
+      3.2
+     ],
+     [
+      -0.6,
+      0.0
+     ]
+    ]
+   },
+   "camadas": [
+    {
+     "nome": "Aterro",
+     "espessura": 4,
+     "gamma": 18,
+     "gamma_sat": 20,
+     "phi": 30,
+     "c": 0,
+     "delta": 0,
+     "E": 20,
+     "nu": 0.3
+    },
+    {
+     "nome": "Solo residual",
+     "gamma": 19,
+     "gamma_sat": 20,
+     "phi": 32,
+     "c": 10,
+     "delta": 0,
+     "E": 40,
+     "nu": 0.3
+    }
+   ],
+   "gama_muro": 23,
+   "q": 10,
+   "h1": null,
+   "h2": null,
+   "uplift": "not considered",
+   "ff": {
+    "tipo": "nao",
+    "h": 0.8,
+    "f": 0,
+    "solo": "Solo residual"
+   },
+   "fundacao": {
+    "tipo": "profile"
+   },
+   "R_modo": "calculada",
+   "tensao": "rectangle",
+   "FS_o": 2.0,
+   "FS_s": 1.5,
+   "FS_b": 3.0,
+   "FS_g": 1.5,
+   "e_adm": 0.333,
+   "material": {
+    "tipo": "concreto",
+    "fck": 20,
+    "gama_f": 1.4
+   },
+   "juntas": [],
+   "otimizador": {
+    "k5_min": 0.2,
+    "k5_max": 1.6,
+    "k5_passo": 0.2,
+    "k6_min": 0.2,
+    "k6_max": 1.6,
+    "k6_passo": 0.2
+   },
+   "terreno": {
+    "forma": "geral",
+    "h": 0.0,
+    "pontos": [
+     [
+      0.0,
+      0.0
+     ],
+     [
+      1.0,
+      0.0
+     ],
+     [
+      2.0,
+      -0.5
+     ],
+     [
+      4.0,
+      -1.0
+     ],
+     [
+      5.0,
+      -1.0
+     ]
+    ]
+   }
+  },
+  "geo5": {
+   "forcas": {
+    "Weight - wall": [
+     0.0,
+     142.03
+    ],
+    "Weight - earth wedge": [
+     0.0,
+     18.37
+    ],
+    "Active pressure": [
+     58.9,
+     48.63
+    ],
+    "q": [
+     16.51,
+     14.74
+    ]
+   },
+   "FS_o": 4.04,
+   "FS_s": 2.26
+  }
+ },
+ "coesao e agua": {
+  "caso": {
+   "nome": "Conferencia solo",
+   "obra": "Exemplo",
+   "autor": "",
+   "geometria": {
+    "forma": "geral",
+    "pontos": [
+     [
+      0.0,
+      0.0
+     ],
+     [
+      0.0,
+      3.2
+     ],
+     [
+      0.8,
+      3.2
+     ],
+     [
+      0.8,
+      4.0
+     ],
+     [
+      -1.69,
+      4.0
+     ],
+     [
+      -1.69,
+      3.2
+     ],
+     [
+      -1.24,
+      3.2
+     ],
+     [
+      -0.6,
+      0.0
+     ]
+    ]
+   },
+   "camadas": [
+    {
+     "nome": "Aterro",
+     "espessura": 4,
+     "gamma": 18,
+     "gamma_sat": 20,
+     "phi": 30,
+     "c": 5,
+     "delta": 15,
+     "E": 20,
+     "nu": 0.3
+    },
+    {
+     "nome": "Solo residual",
+     "gamma": 19,
+     "gamma_sat": 20,
+     "phi": 32,
+     "c": 10,
+     "delta": 0,
+     "E": 40,
+     "nu": 0.3
+    }
+   ],
+   "gama_muro": 23,
+   "q": 10,
+   "h1": 2,
+   "h2": 3.6,
+   "uplift": "linear",
+   "ff": {
+    "tipo": "reduced",
+    "h": 0.8,
+    "f": 0,
+    "solo": "Solo residual"
+   },
+   "fundacao": {
+    "tipo": "angle",
+    "psi": 25,
+    "a": 4
+   },
+   "R_modo": "calculada",
+   "tensao": "trapezoid",
+   "FS_o": 2.0,
+   "FS_s": 1.5,
+   "FS_b": 3.0,
+   "FS_g": 1.5,
+   "e_adm": 0.333,
+   "material": {
+    "tipo": "concreto",
+    "fck": 20,
+    "gama_f": 1.4
+   },
+   "juntas": [],
+   "otimizador": {
+    "k5_min": 0.2,
+    "k5_max": 1.6,
+    "k5_passo": 0.2,
+    "k6_min": 0.2,
+    "k6_max": 1.6,
+    "k6_passo": 0.2
+   },
+   "terreno": {
+    "forma": "geral",
+    "h": 0.0,
+    "pontos": [
+     [
+      0.0,
+      0.0
+     ],
+     [
+      1.0,
+      0.0
+     ],
+     [
+      3.0,
+      -1.0
+     ],
+     [
+      4.0,
+      -1.0
+     ]
+    ]
+   }
+  },
+  "geo5": {
+   "forcas": {
+    "Weight - wall": [
+     0.0,
+     103.57
+    ],
+    "FF resistance": [
+     -17.1,
+     0.0
+    ],
+    "Weight - earth wedge": [
+     0.0,
+     9.91
+    ],
+    "Active pressure": [
+     40.95,
+     37.91
+    ],
+    "Water pressure": [
+     19.2,
+     0.0
+    ],
+    "Uplift pressure": [
+     0.0,
+     -19.92
+    ],
+    "q": [
+     13.99,
+     13.79
+    ]
+   },
+   "FS_o": 2.16,
+   "FS_s": 1.32
+  }
+ },
+ "talao, plano, desce": {
+  "caso": {
+   "nome": "ref",
+   "geometria": {
+    "forma": "geral",
+    "pontos": [
+     [
+      0.0,
+      0.0
+     ],
+     [
+      0.6,
+      3.0
+     ],
+     [
+      1.6,
+      3.0
+     ],
+     [
+      1.6,
+      3.5
+     ],
+     [
+      -2.0,
+      3.5
+     ],
+     [
+      -2.0,
+      3.0
+     ],
+     [
+      -1.4,
+      3.0
+     ],
+     [
+      -0.8,
+      0.0
+     ]
+    ]
+   },
+   "gama_muro": 23,
+   "q": 0,
+   "h1": 1000,
+   "h2": 1000,
+   "R_modo": "informada",
+   "R": 300,
+   "FS_o": 1.5,
+   "FS_s": 1.3,
+   "FS_b": 1.5,
+   "FS_g": 1.5,
+   "e_adm": 0.333,
+   "material": {
+    "tipo": "concreto",
+    "fck": 20,
+    "gama_f": 1.4
+   },
+   "camadas": [
+    {
+     "nome": "Aterro",
+     "espessura": 4,
+     "gamma": 18,
+     "gamma_sat": 20,
+     "phi": 30,
+     "c": 0,
+     "delta": 0,
+     "E": 20,
+     "nu": 0.3
+    },
+    {
+     "nome": "Residual",
+     "espessura": 10,
+     "gamma": 19,
+     "gamma_sat": 20,
+     "phi": 32,
+     "c": 10,
+     "delta": 0,
+     "E": 40,
+     "nu": 0.3
+    }
+   ],
+   "terreno": {
+    "forma": "geral",
+    "h": 0.0,
+    "pontos": [
+     [
+      0.0,
+      0.0
+     ],
+     [
+      1.0,
+      0.0
+     ],
+     [
+      3.0,
+      1.0
+     ],
+     [
+      4.0,
+      1.0
+     ]
+    ]
+   }
+  },
+  "geo5": {
+   "forcas": {
+    "Weight - wall": [
+     0.0,
+     138.0
+    ],
+    "Weight - earth wedge": [
+     0.0,
+     14.09
+    ],
+    "Active pressure": [
+     28.69,
+     34.93
+    ]
+   },
+   "FS_o": 10.41,
+   "FS_s": 3.76
+  }
+ },
+ "talao longo, descida curta": {
+  "caso": {
+   "nome": "ref",
+   "geometria": {
+    "forma": "geral",
+    "pontos": [
+     [
+      0.0,
+      0.0
+     ],
+     [
+      0.4,
+      2.0
+     ],
+     [
+      2.4,
+      2.0
+     ],
+     [
+      2.4,
+      2.5
+     ],
+     [
+      -1.8,
+      2.5
+     ],
+     [
+      -1.8,
+      2.0
+     ],
+     [
+      -1.2,
+      2.0
+     ],
+     [
+      -0.8,
+      0.0
+     ]
+    ]
+   },
+   "gama_muro": 23,
+   "q": 0,
+   "h1": 1000,
+   "h2": 1000,
+   "R_modo": "informada",
+   "R": 300,
+   "FS_o": 1.5,
+   "FS_s": 1.3,
+   "FS_b": 1.5,
+   "FS_g": 1.5,
+   "e_adm": 0.333,
+   "material": {
+    "tipo": "concreto",
+    "fck": 20,
+    "gama_f": 1.4
+   },
+   "camadas": [
+    {
+     "nome": "Aterro",
+     "espessura": 4,
+     "gamma": 18,
+     "gamma_sat": 20,
+     "phi": 30,
+     "c": 0,
+     "delta": 0,
+     "E": 20,
+     "nu": 0.3
+    },
+    {
+     "nome": "Residual",
+     "espessura": 10,
+     "gamma": 19,
+     "gamma_sat": 20,
+     "phi": 32,
+     "c": 10,
+     "delta": 0,
+     "E": 40,
+     "nu": 0.3
+    }
+   ],
+   "terreno": {
+    "forma": 3,
+    "h": 0.0,
+    "d": 0.5,
+    "s": 1.0
+   }
+  },
+  "geo5": {
+   "forcas": {
+    "Weight - wall": [
+     0.0,
+     103.5
+    ],
+    "Weight - earth wedge": [
+     0.0,
+     45.96
+    ],
+    "Active pressure": [
+     11.94,
+     14.0
+    ]
+   },
+   "FS_o": 45.85,
+   "FS_s": 7.9
+  }
+ },
+ "talao longo, degrau": {
+  "caso": {
+   "nome": "ref",
+   "geometria": {
+    "forma": "geral",
+    "pontos": [
+     [
+      0.0,
+      0.0
+     ],
+     [
+      0.4,
+      2.0
+     ],
+     [
+      2.4,
+      2.0
+     ],
+     [
+      2.4,
+      2.5
+     ],
+     [
+      -1.8,
+      2.5
+     ],
+     [
+      -1.8,
+      2.0
+     ],
+     [
+      -1.2,
+      2.0
+     ],
+     [
+      -0.8,
+      0.0
+     ]
+    ]
+   },
+   "gama_muro": 23,
+   "q": 0,
+   "h1": 1000,
+   "h2": 1000,
+   "R_modo": "informada",
+   "R": 300,
+   "FS_o": 1.5,
+   "FS_s": 1.3,
+   "FS_b": 1.5,
+   "FS_g": 1.5,
+   "e_adm": 0.333,
+   "material": {
+    "tipo": "concreto",
+    "fck": 20,
+    "gama_f": 1.4
+   },
+   "camadas": [
+    {
+     "nome": "Aterro",
+     "espessura": 4,
+     "gamma": 18,
+     "gamma_sat": 20,
+     "phi": 30,
+     "c": 0,
+     "delta": 0,
+     "E": 20,
+     "nu": 0.3
+    },
+    {
+     "nome": "Residual",
+     "espessura": 10,
+     "gamma": 19,
+     "gamma_sat": 20,
+     "phi": 32,
+     "c": 10,
+     "delta": 0,
+     "E": 40,
+     "nu": 0.3
+    }
+   ],
+   "terreno": {
+    "forma": "geral",
+    "h": 0.0,
+    "pontos": [
+     [
+      0.0,
+      0.0
+     ],
+     [
+      0.5,
+      0.0
+     ],
+     [
+      0.5,
+      0.5
+     ],
+     [
+      1.5,
+      0.5
+     ]
+    ]
+   }
+  },
+  "geo5": {
+   "forcas": {
+    "Weight - wall": [
+     0.0,
+     103.5
+    ],
+    "Weight - earth wedge": [
+     0.0,
+     48.21
+    ],
+    "Active pressure": [
+     11.94,
+     14.0
+    ]
+   },
+   "FS_o": 46.45,
+   "FS_s": 8.01
+  }
+ },
+ "tardoz inclinado, sobe": {
+  "caso": {
+   "nome": "ref",
+   "geometria": {
+    "forma": "geral",
+    "pontos": [
+     [
+      0.0,
+      0.0
+     ],
+     [
+      1.4,
+      3.5
+     ],
+     [
+      -0.8,
+      3.0
+     ],
+     [
+      -0.8,
+      0.0
+     ]
+    ]
+   },
+   "gama_muro": 23,
+   "q": 0,
+   "h1": 1000,
+   "h2": 1000,
+   "R_modo": "informada",
+   "R": 300,
+   "FS_o": 1.5,
+   "FS_s": 1.3,
+   "FS_b": 1.5,
+   "FS_g": 1.5,
+   "e_adm": 0.333,
+   "material": {
+    "tipo": "concreto",
+    "fck": 20,
+    "gama_f": 1.4
+   },
+   "camadas": [
+    {
+     "nome": "Aterro",
+     "espessura": 4,
+     "gamma": 18,
+     "gamma_sat": 20,
+     "phi": 30,
+     "c": 0,
+     "delta": 0,
+     "E": 20,
+     "nu": 0.3
+    },
+    {
+     "nome": "Residual",
+     "espessura": 10,
+     "gamma": 19,
+     "gamma_sat": 20,
+     "phi": 32,
+     "c": 10,
+     "delta": 0,
+     "E": 40,
+     "nu": 0.3
+    }
+   ],
+   "terreno": {
+    "forma": 2,
+    "h": 0.0,
+    "d": 2.0,
+    "s": 2.0
+   }
+  },
+  "geo5": {
+   "forcas": {
+    "Weight - wall": [
+     0.0,
+     108.1
+    ],
+    "Active pressure": [
+     77.01,
+     30.8
+    ]
+   },
+   "FS_o": 2.44,
+   "FS_s": 1.99
+  }
+ },
+ "berma, 2o talude suave 6 m": {
+  "caso": {
+   "nome": "ref",
+   "geometria": {
+    "forma": "geral",
+    "pontos": [
+     [
+      0.0,
+      0.0
+     ],
+     [
+      0.0,
+      5.5
+     ],
+     [
+      0.0,
+      6.0
+     ],
+     [
+      -2.3,
+      6.0
+     ],
+     [
+      -2.3,
+      5.5
+     ],
+     [
+      -0.8,
+      5.5
+     ],
+     [
+      -0.8,
+      0.0
+     ]
+    ]
+   },
+   "gama_muro": 23,
+   "q": 0,
+   "h1": 1000,
+   "h2": 1000,
+   "R_modo": "informada",
+   "R": 300,
+   "FS_o": 1.5,
+   "FS_s": 1.3,
+   "FS_b": 1.5,
+   "FS_g": 1.5,
+   "e_adm": 0.333,
+   "material": {
+    "tipo": "concreto",
+    "fck": 20,
+    "gama_f": 1.4
+   },
+   "camadas": [
+    {
+     "nome": "Aterro",
+     "espessura": 12.0,
+     "gamma": 18,
+     "gamma_sat": 20,
+     "phi": 30,
+     "c": 0,
+     "delta": 0,
+     "E": 20,
+     "nu": 0.3
+    },
+    {
+     "nome": "Residual",
+     "espessura": 10,
+     "gamma": 19,
+     "gamma_sat": 20,
+     "phi": 32,
+     "c": 10,
+     "delta": 0,
+     "E": 40,
+     "nu": 0.3
+    }
+   ],
+   "terreno": {
+    "forma": "geral",
+    "h": 0.0,
+    "pontos": [
+     [
+      0.0,
+      0.0
+     ],
+     [
+      1.0,
+      -0.5
+     ],
+     [
+      2.0,
+      -0.5
+     ],
+     [
+      4.0,
+      -1.3
+     ],
+     [
+      5.0,
+      -1.3
+     ]
+    ]
+   }
+  },
+  "geo5": {
+   "forcas": {
+    "Weight - wall": [
+     0.0,
+     127.65
+    ],
+    "Active pressure": [
+     137.8,
+     0.0
+    ]
+   },
+   "FS_o": 0.79,
+   "FS_s": 0.53
+  }
+ },
+ "berma com delta e q": {
+  "caso": {
+   "nome": "ref",
+   "geometria": {
+    "forma": 1,
+    "k1": 0.8,
+    "k2": 5.5,
+    "k3": 0.5,
+    "k5": 1.5,
+    "s1": 0,
+    "s2": 0,
+    "s3": 0
+   },
+   "gama_muro": 23,
+   "q": 10,
+   "h1": 1000,
+   "h2": 1000,
+   "R_modo": "informada",
+   "R": 300,
+   "FS_o": 1.5,
+   "FS_s": 1.3,
+   "FS_b": 1.5,
+   "FS_g": 1.5,
+   "e_adm": 0.333,
+   "material": {
+    "tipo": "concreto",
+    "fck": 20,
+    "gama_f": 1.4
+   },
+   "camadas": [
+    {
+     "nome": "Aterro",
+     "espessura": 12.0,
+     "gamma": 18,
+     "gamma_sat": 20,
+     "phi": 30,
+     "c": 0,
+     "delta": 20,
+     "E": 20,
+     "nu": 0.3
+    },
+    {
+     "nome": "Residual",
+     "espessura": 10,
+     "gamma": 19,
+     "gamma_sat": 20,
+     "phi": 32,
+     "c": 10,
+     "delta": 0,
+     "E": 40,
+     "nu": 0.3
+    }
+   ],
+   "terreno": {
+    "forma": "geral",
+    "h": 0,
+    "pontos": [
+     [
+      2.14,
+      -1
+     ],
+     [
+      3.14,
+      -1
+     ],
+     [
+      5.89,
+      -2
+     ]
+    ]
+   }
+  },
+  "geo5": {
+   "forcas": {
+    "Weight - wall": [
+     0.0,
+     127.65
+    ],
+    "Active pressure": [
+     128.81,
+     46.88
+    ],
+    "q": [
+     23.98,
+     8.73
+    ]
+   },
+   "FS_o": 1.02,
+   "FS_s": 0.69
+  }
+ },
+ "berma sem delta": {
+  "caso": {
+   "nome": "ref",
+   "geometria": {
+    "forma": 1,
+    "k1": 0.8,
+    "k2": 5.5,
+    "k3": 0.5,
+    "k5": 1.5,
+    "s1": 0,
+    "s2": 0,
+    "s3": 0
+   },
+   "gama_muro": 23,
+   "q": 0,
+   "h1": 1000,
+   "h2": 1000,
+   "R_modo": "informada",
+   "R": 300,
+   "FS_o": 1.5,
+   "FS_s": 1.3,
+   "FS_b": 1.5,
+   "FS_g": 1.5,
+   "e_adm": 0.333,
+   "material": {
+    "tipo": "concreto",
+    "fck": 20,
+    "gama_f": 1.4
+   },
+   "camadas": [
+    {
+     "nome": "Aterro",
+     "espessura": 12.0,
+     "gamma": 18,
+     "gamma_sat": 20,
+     "phi": 30,
+     "c": 0,
+     "delta": 0,
+     "E": 20,
+     "nu": 0.3
+    },
+    {
+     "nome": "Residual",
+     "espessura": 10,
+     "gamma": 19,
+     "gamma_sat": 20,
+     "phi": 32,
+     "c": 10,
+     "delta": 0,
+     "E": 40,
+     "nu": 0.3
+    }
+   ],
+   "terreno": {
+    "forma": "geral",
+    "h": 0,
+    "pontos": [
+     [
+      2.14,
+      -1
+     ],
+     [
+      3.14,
+      -1
+     ],
+     [
+      5.89,
+      -2
+     ]
+    ]
+   }
+  },
+  "geo5": {
+   "forcas": {
+    "Weight - wall": [
+     0.0,
+     127.65
+    ],
+    "Active pressure": [
+     146.47,
+     0.0
+    ]
+   },
+   "FS_o": 0.73,
+   "FS_s": 0.5
+  }
+ },
+ "berma, taludes iguais 6 m": {
+  "caso": {
+   "nome": "ref",
+   "geometria": {
+    "forma": 1,
+    "k1": 0.8,
+    "k2": 5.5,
+    "k3": 0.5,
+    "k5": 1.5,
+    "s1": 0,
+    "s2": 0,
+    "s3": 0
+   },
+   "gama_muro": 23,
+   "q": 0,
+   "h1": 1000,
+   "h2": 1000,
+   "R_modo": "informada",
+   "R": 300,
+   "FS_o": 1.5,
+   "FS_s": 1.3,
+   "FS_b": 1.5,
+   "FS_g": 1.5,
+   "e_adm": 0.333,
+   "material": {
+    "tipo": "concreto",
+    "fck": 20,
+    "gama_f": 1.4
+   },
+   "camadas": [
+    {
+     "nome": "Aterro",
+     "espessura": 12.0,
+     "gamma": 18,
+     "gamma_sat": 20,
+     "phi": 30,
+     "c": 0,
+     "delta": 0,
+     "E": 20,
+     "nu": 0.3
+    },
+    {
+     "nome": "Residual",
+     "espessura": 10,
+     "gamma": 19,
+     "gamma_sat": 20,
+     "phi": 32,
+     "c": 10,
+     "delta": 0,
+     "E": 40,
+     "nu": 0.3
+    }
+   ],
+   "terreno": {
+    "forma": "geral",
+    "h": 0,
+    "pontos": [
+     [
+      1,
+      -0.5
+     ],
+     [
+      2,
+      -0.5
+     ],
+     [
+      4,
+      -1.5
+     ]
+    ]
+   }
+  },
+  "geo5": {
+   "forcas": {
+    "Weight - wall": [
+     0.0,
+     127.65
+    ],
+    "Active pressure": [
+     141.47,
+     0.0
+    ]
+   },
+   "FS_o": 0.77,
+   "FS_s": 0.52
+  }
+ },
+ "berma, taludes iguais 3,5 m, q": {
+  "caso": {
+   "nome": "ref",
+   "geometria": {
+    "forma": 1,
+    "k1": 0.8,
+    "k2": 3.0,
+    "k3": 0.5,
+    "k5": 1.5,
+    "s1": 0,
+    "s2": 0,
+    "s3": 0
+   },
+   "gama_muro": 23,
+   "q": 10,
+   "h1": 1000,
+   "h2": 1000,
+   "R_modo": "informada",
+   "R": 300,
+   "FS_o": 1.5,
+   "FS_s": 1.3,
+   "FS_b": 1.5,
+   "FS_g": 1.5,
+   "e_adm": 0.333,
+   "material": {
+    "tipo": "concreto",
+    "fck": 20,
+    "gama_f": 1.4
+   },
+   "camadas": [
+    {
+     "nome": "Aterro",
+     "espessura": 12.0,
+     "gamma": 18,
+     "gamma_sat": 20,
+     "phi": 30,
+     "c": 0,
+     "delta": 0,
+     "E": 20,
+     "nu": 0.3
+    },
+    {
+     "nome": "Residual",
+     "espessura": 10,
+     "gamma": 19,
+     "gamma_sat": 20,
+     "phi": 32,
+     "c": 10,
+     "delta": 0,
+     "E": 40,
+     "nu": 0.3
+    }
+   ],
+   "terreno": {
+    "forma": "geral",
+    "h": 0,
+    "pontos": [
+     [
+      1,
+      -0.5
+     ],
+     [
+      2,
+      -0.5
+     ],
+     [
+      4,
+      -1.5
+     ]
+    ]
+   }
+  },
+  "geo5": {
+   "forcas": {
+    "Weight - wall": [
+     0.0,
+     81.65
+    ],
+    "Active pressure": [
+     49.56,
+     0.0
+    ],
+    "q": [
+     16.33,
+     0.0
+    ]
+   },
+   "FS_o": 1.56,
+   "FS_s": 0.72
+  }
+ }
+}

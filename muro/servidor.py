@@ -149,11 +149,15 @@ class Servidor(ThreadingHTTPServer):
 
 
 def servir(porta=8796, abrir=True):
-    url = f"http://127.0.0.1:{porta}/"
-    try:
-        srv = Servidor(("127.0.0.1", porta), Tratador)
-    except OSError:
-        raise SystemExit(f"A porta {porta} já está em uso. Se o programa já está aberto, use {url}; senão, rode com --porta outro número.") from None
+    for p in range(porta, porta + 20):         # outro programa pode estar usando a porta: tenta a seguinte
+        try:
+            srv = Servidor(("127.0.0.1", p), Tratador)
+            break
+        except OSError:
+            continue
+    else:
+        raise SystemExit(f"As portas {porta} a {porta + 19} estão em uso. Rode com --porta outro número.")
+    url = f"http://127.0.0.1:{p}/"
     print(f"Muro de gravidade: {url} (feche esta janela para encerrar)", flush=True)
     if abrir:
         webbrowser.open(url)

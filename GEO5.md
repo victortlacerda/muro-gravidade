@@ -48,7 +48,9 @@ Antes de comparar, o programa confere no relatório se a seção e os solos são
 * Talão com terreno quebrado: o ângulo do plano da cunha sai da fórmula da ajuda com um β equivalente, o da reta que vai do
   terreno junto ao muro até o ponto em que o raio a 45° + φ/2, saindo do canto do talão, encontra o terreno. Deduzido de 7
   relatórios (terreno subindo e descendo); o peso da cunha bate em 0,01 kN/m. A coesão não muda esse ângulo (1 caso, c = 5 kPa).
-* Quando o plano da cunha sai no terreno, a sobrecarga sobre a terra do talão entra como outra linha "q", só vertical.
+* Quando o plano da cunha sai no terreno, a sobrecarga sobre a terra do talão entra como outra linha "q", só vertical. Se o terreno
+  ali está abaixo do topo, o GEO5 soma essa cota ao braço do empuxo de q (1,60 m em vez de 0,90 m no caso medido); o app não soma.
+* Tardoz inclinado: a reta do terreno é prolongada até o próprio tardoz, não até a vertical do topo.
 * Bearing cap. só libera os campos depois de abrir Verification. No terreno por pontos o ponto (0; 0) já existe.
 * Degrau vertical que desce: abaixo da reta a 45° + φ/2 que sai da borda, o empuxo é o do terreno de baixo.
 * Deslizamento: Hres = N·tan φ + c·(d − 2e). Tensão na base: N/(d − 2e).

@@ -31,10 +31,14 @@ O cálculo manual e a memória funcionam sem o GEO5. A conferência precisa do G
 | As 14 formas de muro (`testes/ref_lote.py`) | iguais |
 | Terreno plano, inclinado, em bancadas, descendo e com degrau vertical (`testes/ref_lote.py`) | iguais |
 | Terreno com trecho mais íngreme que φ ou que desce depois de subir | cálculo manual até 5 % acima, a favor da segurança |
-| Coesão, δ > 0, atrito por ψ ou μ, passivo na frente | ainda não comparados |
+| Talão com terreno subindo, descendo ou com degrau; tardoz inclinado; muro e terreno por pontos; berma (`testes/ref_quebrado.py`, 18 casos) | FS iguais ou até 5 % abaixo do GEO5; o maior valor acima é 1,5 % |
+| Talão longo com o terreno descendo e sobrecarga | FS ao tombamento manual maior (33,7 contra 23,4 no caso medido): o GEO5 usa um braço maior para a sobrecarga. Use o menor |
+| Coesão, δ > 0, água e subpressão, atrito μ, passivo e repouso na frente (rodadas completas pelo app) | FS iguais até 1 %; com passivo quase equilibrando o empuxo, FS ao deslizamento 22,3 contra 26,2 |
+| Tensão trapezoidal, com coesão e água | igual (1 caso) |
 | Capacidade de carga (Vesić) e Bishop | sem comparação externa |
 
 ```
 python testes/ref_geo5.py
 python testes/ref_lote.py
+python testes/ref_quebrado.py
 ```
