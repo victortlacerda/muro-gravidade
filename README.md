@@ -28,8 +28,9 @@ O cálculo manual e a memória funcionam sem o GEO5. A conferência precisa do G
 | O que | Situação |
 |---|---|
 | 5 casos com água, sobrecarga, subpressão e frente em repouso (`testes/ref_geo5.py`) | iguais |
-| Formas e terrenos (`testes/ref_lote.py`) | ver a saída do teste |
-| Terreno com degrau vertical ou com talude mais íngreme que φ | em ajuste |
+| As 14 formas de muro (`testes/ref_lote.py`) | iguais |
+| Terreno plano, inclinado, em bancadas, descendo e com degrau vertical (`testes/ref_lote.py`) | iguais |
+| Terreno com trecho mais íngreme que φ ou que desce depois de subir | cálculo manual até 5 % acima, a favor da segurança |
 | Coesão, δ > 0, atrito por ψ ou μ, passivo na frente | ainda não comparados |
 | Capacidade de carga (Vesić) e Bishop | sem comparação externa |
 

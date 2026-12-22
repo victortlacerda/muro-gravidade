@@ -93,6 +93,49 @@ class Tela:
             raise G.ErroGeo5(f"O GEO5 recusou um valor: {txt[:300]}")
 
 
+def _janela(g, titulo, espera=8):
+    t0 = time.time()
+    while time.time() - t0 < espera:
+        for w in g.app.windows():
+            try:
+                if w.is_visible() and w.window_text().strip() == titulo:
+                    return w
+            except InvalidWindowHandle:
+                pass
+        time.sleep(0.2)
+    return None
+
+
+def por_pontos(t, figura, pts):
+    """Muro ou terreno por pontos: botão Add, janela New point (x, z), Add de novo para cada ponto."""
+    for _ in range(3):
+        t.figura(figura)
+        add = [b for b in t._ctrl("TEnvButton") if b.window_text().strip("& ") == "Add"]
+        if add:
+            break
+        time.sleep(1)
+    else:
+        raise G.ErroGeo5("O quadro por pontos do Gravity Wall não abriu")
+    add[0].click()
+    for x, z in pts:
+        w = _janela(t.g, "New point")
+        if w is None:
+            raise G.ErroGeo5("A janela New point do Gravity Wall não abriu")
+        cs = sorted([c for c in w.descendants() if c.class_name() == "TEnvTextInputControl" and c.is_visible()],
+                    key=lambda c: (c.rectangle().top // 12, c.rectangle().left))
+        for campo, v in zip(cs, (x, z)):
+            campo.click()
+            campo.type_keys("^a{BACKSPACE}" + f"{v:.2f}".replace(".", ",") + "{TAB}", set_foreground=True)
+            time.sleep(0.2)
+        [b for b in w.descendants() if b.window_text().strip("& ") == "Add"][0].click()
+        time.sleep(0.6)
+        t.erro()
+    w = _janela(t.g, "New point", 1)
+    if w is not None:
+        [b for b in w.descendants() if b.window_text().strip("& ") == "Cancel"][0].click()
+        time.sleep(0.5)
+
+
 def _colunas(campos, n=None):
     cols = sorted({x.rectangle().left for x in campos})
     if n and len(cols) != n:
@@ -103,7 +146,7 @@ def _colunas(campos, n=None):
 def geometria(t, ge):
     t.quadro("Geometry")
     if ge["forma"] == "geral":
-        return t.pontos(14, ge["pontos"])
+        return por_pontos(t, 14, ge["pontos"][1:])          # o GEO5 já traz o ponto 1 em (0; 0)
     t.figura(ge["forma"])
     k, k6, sl = _colunas(t.campos(so_ativos=False), 3)
     alvo = {**{f"k{i + 1}": x for i, x in enumerate(k)}, **{f"k{i + 6}": x for i, x in enumerate(k6)}, **{f"s{i + 1}": x for i, x in enumerate(sl)}}
@@ -122,7 +165,7 @@ def terreno(t, te):
         return
     t.quadro("Terrain")
     if te["forma"] == "geral":
-        t.pontos(10, te["pontos"])
+        por_pontos(t, 10, te["pontos"])
         if te["h"]:
             t.digitar(t.campos()[-1], te["h"])
         return
@@ -198,6 +241,8 @@ def rodar(c, R, destino, pasta_exe=None, log=print):
             t = preencher(g, c)
             t.quadro("Geometry")
             foto("geometria")
+            t.quadro("Terrain")
+            foto("terreno")
             t.quadro("Bearing cap.")
             t.lista(0, 0 if c["tensao"] == "rectangle" else 1)
             t.digitar(t.campos()[0], round(R, 2))

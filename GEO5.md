@@ -40,7 +40,9 @@ Antes de comparar, o programa confere no relatório se a seção e os solos são
 
 * Empuxo ativo de Coulomb, com coesão e sem tração.
 * Cunha de terra atrás de talão ou degrau do tardoz, com atrito φ no plano da cunha.
-* Terreno quebrado: envoltória das pressões de cada reta do terreno prolongada até o muro.
+* Terreno quebrado: envoltória das pressões de cada reta do terreno prolongada até o muro. Com trecho mais íngreme que φ ou
+  descida depois de subida, o GEO5 dá até 5 % menos que essa regra; o cálculo manual fica a favor da segurança.
+* Degrau vertical que desce: abaixo da reta a 45° + φ/2 que sai da borda, o empuxo é o do terreno de baixo.
 * Deslizamento: Hres = N·tan φ + c·(d − 2e). Tensão na base: N/(d − 2e).
 
 A tabela do que já foi comparado com o GEO5 está em `README.md`.

@@ -13,6 +13,20 @@ _COMUM = Path.home() / "geo5_testes"
 ARQ = (_COMUM if _COMUM.exists() else Path(tempfile.gettempdir())) / "GEO5_EM_USO.lock"
 
 
+PAUSA = 70                   # segundos entre duas rodadas deste app, para os outros programas pegarem a vez
+ULTIMA = Path(tempfile.gettempdir()) / f"{APP}_geo5_ultima"
+
+
+def _pausa(log):
+    try:
+        falta = PAUSA - (time.time() - ULTIMA.stat().st_mtime)
+    except OSError:
+        return
+    if falta > 0:
+        log(f"Esperando {falta:.0f} s para dar a vez do GEO5 a outros programas")
+        time.sleep(min(falta, PAUSA))
+
+
 def _morta():
     """A trava é deste app e o processo que a criou já terminou (rodada interrompida)."""
     try:
@@ -28,6 +42,7 @@ def _morta():
 
 @contextmanager
 def usar(log=print, espera=1800):
+    _pausa(log)
     t0, avisou = time.time(), False
     while True:
         try:
@@ -42,10 +57,13 @@ def usar(log=print, espera=1800):
                 avisou = True
             if time.time() - t0 > espera:
                 raise RuntimeError(f"O GEO5 continua em uso por outro programa. Se nenhum estiver rodando, apague {ARQ}") from None
-            time.sleep(1)
+            time.sleep(2)
+            if not ARQ.exists():
+                _pausa(log)                    # a trava que saiu pode ter sido a deste mesmo app
     try:
         os.write(fd, f"{APP} {time.strftime('%d/%m/%Y %H:%M:%S')} pid {os.getpid()}".encode())
         os.close(fd)
         yield
     finally:
+        ULTIMA.touch()
         ARQ.unlink(missing_ok=True)

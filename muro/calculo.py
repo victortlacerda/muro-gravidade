@@ -72,7 +72,14 @@ class Atras:
         self.c, self.cams = c, c["camadas"]
         self.terreno = c["terreno_pts"]
         t = self.terreno                           # pontos (x, z); o último trecho continua sem fim
-        self.trechos = [(a[0], a[1], (a[1] - b[1]) / (b[0] - a[0])) for a, b in zip(t, t[1:]) if b[0] - a[0] > 1e-9]
+        self.trechos, self.degraus = [], []        # degraus: paredes que descem, (x, z da borda, nº do trecho seguinte)
+        for a, b in zip(t, t[1:]):
+            if b[0] - a[0] > 1e-9:
+                self.trechos.append((a[0], a[1], (a[1] - b[1]) / (b[0] - a[0])))
+            elif b[1] > a[1] + 1e-9:
+                self.degraus.append((a[0], a[1], len(self.trechos)))
+            elif b[1] < a[1] - 1e-9:               # parede que sobe: talude quase vertical
+                self.trechos.append((a[0], a[1], 1e4))
         self.beta = math.atan(self.trechos[0][2])
 
     def z_terreno(self, x):
@@ -83,13 +90,27 @@ class Atras:
     def trecho(self, x):
         return max([i for i, t in enumerate(self.trechos) if t[0] <= x + 1e-9] or [0])
 
-    def linhas(self, x, phi):
+    def z_degrau(self, x, phi, degrau):
+        """Profundidade, no paramento em x, da reta a 45° + φ'/2 que sai da borda do degrau. Abaixo dela o empuxo é o do
+        terreno de baixo (regra tirada dos resultados do GEO5)."""
+        return degrau[1] + (degrau[0] - x) * math.tan(math.pi / 4 + phi / 2)
+
+    def linhas(self, x, phi, z):
         """Retas do terreno vistas por um paramento cujo topo está em x: [(z0, β, fator de Ka, 'max' | 'min')], com z0 a
         cota em que o prolongamento da reta corta o paramento. Trecho mais íngreme que o anterior soma empuxo (envoltória
         pelo maior); menos íngreme limita (pelo menor). β > φ: reta a φ, com Ka·tan β/tan φ (ajuda do GEO5, "Distribution
-        of Earth Pressures in case of Broken Terrain")."""
+        of Earth Pressures in case of Broken Terrain"). z: profundidade do ponto, que decide de que lado de cada degrau ele está."""
         out, ant = [], None
-        for x0, z0, m in self.trechos[self.trecho(x):]:
+        ini, fim = self.trecho(x), len(self.trechos)
+        for d in self.degraus:
+            if d[2] <= ini:
+                continue
+            if z > self.z_degrau(x, phi, d):
+                ini = d[2]
+            else:
+                fim = d[2]
+                break
+        for x0, z0, m in self.trechos[ini:fim]:
             b, f = math.atan(m), 1.0
             if b >= phi - 1e-9:
                 f, b = math.tan(b) / math.tan(phi), phi - 1e-6
@@ -210,7 +231,12 @@ def pressoes(c, at, seg):
             continue
         alfa = math.atan2(x1 - x0, z1 - z0)
         zq = set(at.quebras(z0, z1))
-        zq |= {L[0] for cm in at.cams for L in at.linhas(xp, math.radians(cm["phi"])) if z0 + 1e-9 < L[0] < z1 - 1e-9}
+        for cm in at.cams:
+            f = math.radians(cm["phi"])
+            zd = [at.z_degrau(xp, f, d) for d in at.degraus]
+            zq |= {z for z in zd if z0 + 1e-9 < z < z1 - 1e-9}
+            for zz in [z0] + [z + 1e-6 for z in zd]:
+                zq |= {L[0] for L in at.linhas(xp, f, zz) if z0 + 1e-9 < L[0] < z1 - 1e-9}
         zq = sorted(zq)
         for a, b in zip(zq[:-1], zq[1:]):
             if b - a < 1e-9:
@@ -219,7 +245,7 @@ def pressoes(c, at, seg):
             phi = math.radians(cm["phi"])
             delta = phi if tipo == "cunha" else math.radians(cm["delta"])
             ret = []                                  # por reta do terreno: tensões vertical e horizontal nos extremos
-            for zt0, beta, f, modo in at.linhas(xp, phi):
+            for zt0, beta, f, modo in at.linhas(xp, phi, (a + b) / 2):
                 if (a + b) / 2 < zt0:
                     ret.append((0.0, 0.0, (0.0, 0.0), (0.0, 0.0), zt0, beta, modo))
                     continue

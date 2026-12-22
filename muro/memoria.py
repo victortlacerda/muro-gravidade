@@ -94,7 +94,7 @@ def documento(c, r, g, figs, geo=None, comp=None, otim=None):
     d.h(1, "Critérios")
     d.lista(["Empuxo ativo pela teoria de Coulomb, com coesão e sem tração no solo.",
              "Com talão, forma-se uma cunha de terra apoiada nele: o empuxo age no plano da cunha com atrito δ = φ′ e o peso da cunha entra como carga.",
-             "Terreno quebrado: envoltória dos empuxos de cada reta do terreno prolongada até o muro (GEO5, Distribution of Earth Pressures in case of Broken Terrain).",
+             "Terreno quebrado: envoltória dos empuxos de cada reta do terreno prolongada até o muro (GEO5, Distribution of Earth Pressures in case of Broken Terrain). Atrás de um degrau vertical que desce, o empuxo passa a ser o do terreno de baixo a partir da profundidade em que a reta a 45° + φ′/2, saindo da borda, encontra o paramento.",
              "Tombamento em torno do bordo da frente da base; deslizamento e tensões no plano da base.",
              "Capacidade de carga por Vesić (1975), com largura efetiva d − 2e e carga inclinada." if c["R_modo"] == "calculada" else
              "Capacidade de carga da fundação informada nos dados.",
@@ -216,7 +216,8 @@ def documento(c, r, g, figs, geo=None, comp=None, otim=None):
             d.img(geo["fotos"].get(k_), f"GEO5 Gravity Wall: {leg}", "GEO5 2024, Fine")
         d.tab(["Grandeza", "Este cálculo", "GEO5", "Diferença"], [[x["nome"], br(x["app"], x["casas"]), br(x["geo5"], x["casas"]), br(x["dif"], 1) + " %"] for x in comp["linhas"]],
               comp["nota"], "Este cálculo × GEO5")
-        d.p("**Os dois cálculos conferem dentro da tolerância.**" if comp["confere"] else "**Há diferença acima da tolerância: " + "; ".join(comp["fora"]) + ".**")
+        d.p("**Os dois cálculos conferem dentro da tolerância.**" if comp["confere"] else
+            "**A diferença é conhecida neste tipo de terreno e fica a favor da segurança** (ver a nota da tabela)." if comp["conhecida"] else "**Há diferença acima da tolerância: " + "; ".join(comp["fora"]) + ".**")
     d.referencias(REFS)
     return d
 

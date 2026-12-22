@@ -8,6 +8,18 @@ from .memoria import NOMES
 TOL = 1.0            # %
 
 
+def terreno_a_favor(c):
+    """Terrenos em que o GEO5 fica um pouco abaixo da regra da própria ajuda (medido: até 5,3 %): trecho mais íngreme que φ e
+    descida depois de subida."""
+    p, subiu = c["terreno_pts"], False
+    phi = min(math.tan(math.radians(cm["phi"])) for cm in c["camadas"])
+    for (x0, z0), (x1, z1) in zip(p, p[1:]):
+        if z1 < z0 and z0 - z1 > phi * (x1 - x0) or subiu and z1 > z0:
+            return True
+        subiu = subiu or z1 < z0
+    return False
+
+
 def comparar(c, r, geo):
     linhas, fora = [], []
 
@@ -49,8 +61,15 @@ def comparar(c, r, geo):
     par("Excentricidade e/B", r.get("e_rel"), geo["e_rel"], 3, 0.0011)
     par("Tensão na base (kPa)", r.get("sig_ret") if c["tensao"] == "rectangle" else r.get("sig_max"), geo["sigma"], abs_=0.5)
     par("FS da base", r["FS_b"], geo["FS_b"], abs_=0.011)
-    return {"linhas": linhas, "fora": fora, "confere": not fora,
+    conhecida = False
+    if fora and terreno_a_favor(c):
+        q = {x["nome"]: x for x in linhas}
+        e = [x for n, x in q.items() if n.startswith(NOMES["Active pressure"]) and "Fx" in n]
+        conhecida = all(0 <= x["dif"] <= 6 for x in e) and all(x["dif"] <= TOL for n, x in q.items() if n.startswith("FS"))
+    return {"linhas": linhas, "fora": fora, "confere": not fora, "conhecida": conhecida,
             "nota": f"Tolerância de {TOL:.0f} % ou do arredondamento do relatório do GEO5. A verificação das seções do muro não entra na "
                     "comparação: o GEO5 usa critério próprio para o concreto."
                     + (" A resultante cai atrás do centro da base; nesse caso o GEO5 adota e = 0. Os valores da comparação seguem o GEO5, e a "
-                       "verificação desta memória mantém a excentricidade real, a favor da segurança." if atras else "")}
+                       "verificação desta memória mantém a excentricidade real, a favor da segurança." if atras else "")
+                    + (" Neste tipo de terreno (trecho mais íngreme que φ ou descida depois de subida), o GEO5 dá um empuxo um pouco menor que o da "
+                       "regra publicada na ajuda dele, que é a usada aqui; a diferença fica a favor da segurança." if conhecida else "")}

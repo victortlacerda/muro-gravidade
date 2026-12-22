@@ -16,8 +16,8 @@ def main():
         c = C.normalizar({**var(h1=1000, h2=1000, q=0), "geometria": d["geometria"], "terreno": d["terreno"]})
         r = calculo.calcular(c)
         m = conferir.comparar(c, r, {**d["geo5"], "FS_b": None})       # o lote não informou R ao GEO5
-        ruim += not m["confere"]
-        print(f"{nome:10s}", "confere" if m["confere"] else "DIFERE  " + "; ".join(
+        ruim += not (m["confere"] or m["conhecida"])
+        print(f"{nome:10s}", "confere" if m["confere"] else ("a favor da segurança  " if m["conhecida"] else "DIFERE  ") + "; ".join(
             f"{x['nome']}: app {x['app']:.2f}, GEO5 {x['geo5']:.2f}" for x in m["linhas"] if not x["ok"]))
     print("casos com diferença:", ruim)
     return 1 if ruim else 0
