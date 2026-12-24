@@ -1,6 +1,6 @@
 :root { --tinta:#1c2733; --cinza:#5b6875; --linha:#d5dbe1; --fundo:#f3f5f7; --azul:#155a8a; --verde:#1b7a3d; --vermelho:#b3261e; }
 * { box-sizing:border-box; }
-[hidden] { display:none !important; }
+[hidden], body[data-programa=geo5] [data-prog=plaxis], body[data-programa=plaxis] [data-prog=geo5] { display:none !important; }
 body { margin:0; font:14px/1.45 "Segoe UI", Arial, sans-serif; color:var(--tinta); background:var(--fundo); }
 header { display:flex; flex-wrap:wrap; gap:12px; justify-content:space-between; align-items:center; background:#fff; border-bottom:1px solid var(--linha); padding:12px 20px; }
 h1 { font-size:20px; margin:0; } header p { margin:0; color:var(--cinza); }

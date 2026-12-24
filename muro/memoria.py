@@ -38,11 +38,17 @@ def fs(v):
     return "sem ação" if math.isinf(v) else br(v)
 
 
-def documento(c, r, g, figs, geo=None, comp=None, otim=None):
+def documento(c, r, g, figs, geo=None, comp=None, otim=None, plx=None):
+    """plx: {"o", "rodadas", "figs"} quando o programa é o do PLAXIS; aí a memória não cita o GEO5."""
+    px = plx is not None
     s, at, ge = r["seccao"], Atras(c), c["geometria"]
     d = Documento("Memória de cálculo de muro de gravidade", c["nome"],
                   {"autor": c["autor"], "obra": c["obra"], "data": time.strftime("%d/%m/%Y"), "natureza": c["nome"]})
     v = r["verificacoes"]
+    refs = REFS
+    if px:
+        from .plaxis.memoria import REFS as RPX
+        refs = sorted([x for x in REFS if "GEO5" not in x] + (RPX if plx["rodadas"] else []), key=lambda x: x.replace("*", ""))
     # ---------------------------------------------------------------- 1
     d.h(1, "Objetivo e resultado")
     d.p("Esta memória verifica um muro de gravidade ao tombamento, ao deslizamento, à tensão na base, às tensões nas seções do muro e à "
@@ -56,8 +62,11 @@ def documento(c, r, g, figs, geo=None, comp=None, otim=None):
                ["Tensões nas seções", "ver seção de tensões", "tensões resistentes", ok(v["secoes"])]]
     if g:
         lin.append(["Estabilidade global (Bishop)", br(g["FS"]), "≥ " + br(c["FS_g"]), ok(g["ok"])])
+    if px and plx["rodadas"]:
+        from .plaxis import memoria as mpx
+        lin += mpx.resumo(c, plx["o"], plx["rodadas"])
     d.tab(["Verificação", "Calculado", "Exigido", "Resultado"], lin, titulo="Resumo das verificações")
-    tudo = bool(r["ok"] and g and g["ok"])
+    tudo = bool(r["ok"] and g and g["ok"]) and (not px or all(v["ok"] for v in plx["rodadas"]))
     d.p("**O muro atende a todas as verificações.**" if tudo else "**O muro não atende a todas as verificações; ver os itens marcados na tabela.**")
     for a in r["avisos"]:
         d.p("**Aviso:** " + a)
@@ -67,11 +76,11 @@ def documento(c, r, g, figs, geo=None, comp=None, otim=None):
     d.h(1, "Dados")
     d.h(2, "Seção do muro")
     if ge.get("forma") == "geral":
-        d.p("Forma geral, dada por pontos (opção “?” do quadro Geometry do GEO5). Origem no topo do tardoz, x para o terrapleno e z para baixo.")
+        d.p("Forma geral, dada por pontos" + ("" if px else " (opção “?” do quadro Geometry do GEO5)") + ". Origem no topo do tardoz, x para o terrapleno e z para baixo.")
         d.tab(["Ponto", "x (m)", "z (m)"], [[i, br(x), br(z)] for i, (x, z) in enumerate(s["pts"], 1)], titulo="Pontos da seção")
     else:
         f = formas.FORMAS[ge["forma"]]
-        d.p(f"Forma {ge['forma'] + 1} do quadro Geometry do GEO5: {f['nome'].lower()}. Origem no topo do tardoz, x para o terrapleno e z para baixo.")
+        d.p((f"Forma {ge['forma'] + 1}" + ("" if px else " do quadro Geometry do GEO5")) + f": {f['nome'].lower()}. Origem no topo do tardoz, x para o terrapleno e z para baixo.")
         d.tab(["Significado", "Campo", "Valor"], [[formas.rotulo(ge["forma"], k), k, br(ge[k]) + (" m" if k[0] == "k" else "")]
                                                   for k in f["campos"]], titulo="Dimensões da seção")
     d.img(figs.get("secao"), "Seção do muro (cotas em metros)")
@@ -82,20 +91,20 @@ def documento(c, r, g, figs, geo=None, comp=None, otim=None):
             br(cm["phi"], 1), br(cm["c"], 1), br(cm["delta"], 1)] for cm in c["camadas"]],
           "γ: peso específico natural; γsat: saturado; φ′: ângulo de atrito; c′: coesão; δ: atrito entre o solo e o tardoz.", "Camadas de solo")
     d.h(2, "Terreno, água, sobrecarga e frente")
-    it = [f"Terreno atrás do muro (quadro Terrain): {terrenos.descricao(c)}.",
-          f"Sobrecarga (Surcharge): q = {br(c['q'])} kPa em toda a superfície." if c["q"] else "Sem sobrecarga.",
+    it = [f"Terreno atrás do muro{'' if px else ' (quadro Terrain)'}: {terrenos.descricao(c)}.",
+          f"Sobrecarga{'' if px else ' (Surcharge)'}: q = {br(c['q'])} kPa em toda a superfície." if c["q"] else "Sem sobrecarga.",
           "Sem nível d'água no trecho do muro." if c["h1"] >= s["zr"] else
-          f"Nível d'água (Water): h1 = {br(c['h1'])} m atrás" + (f" e h2 = {br(c['h2'])} m na frente" if c["h2"] < SEM_AGUA else ", sem água na frente")
+          f"Nível d'água{'' if px else ' (Water)'}: h1 = {br(c['h1'])} m atrás" + (f" e h2 = {br(c['h2'])} m na frente" if c["h2"] < SEM_AGUA else ", sem água na frente")
           + ("; subpressão linear" if c["uplift"] == "linear" else "; subpressão não considerada") + ".",
-          f"Solo da frente (FF resistance): {FF[c['ff']['tipo']]}" + (f", espessura h = {br(c['ff']['h'])} m, camada {c['ff']['solo']}" if c["ff"]["h"] else "") + ".",
+          f"Solo da frente{'' if px else ' (FF resistance)'}: {FF[c['ff']['tipo']]}" + (f", espessura h = {br(c['ff']['h'])} m, camada {c['ff']['solo']}" if c["ff"]["h"] else "") + ".",
           f"Peso específico do muro: {br(c['gama_muro'])} kN/m³."]
     d.lista(it)
     # ---------------------------------------------------------------- 3
     d.h(1, "Critérios")
     d.lista(["Empuxo ativo pela teoria de Coulomb, com coesão e sem tração no solo.",
              "Com talão, forma-se uma cunha de terra apoiada nele: o empuxo age no plano da cunha com atrito δ = φ′ e o peso da cunha entra como carga. "
-             "Com terreno quebrado, o ângulo do plano usa a inclinação da reta que vai do terreno junto ao muro até o ponto em que o raio a 45° + φ′/2, saindo do canto do talão, encontra o terreno (regra do GEO5). A sobrecarga sobre a terra do talão entra como carga vertical.",
-             "Terreno quebrado: envoltória dos empuxos de cada reta do terreno prolongada até o muro (GEO5, Distribution of Earth Pressures in case of Broken Terrain). Atrás de um degrau vertical que desce, o empuxo passa a ser o do terreno de baixo a partir da profundidade em que a reta a 45° + φ′/2, saindo da borda, encontra o paramento.",
+             "Com terreno quebrado, o ângulo do plano usa a inclinação da reta que vai do terreno junto ao muro até o ponto em que o raio a 45° + φ′/2, saindo do canto do talão, encontra o terreno" + ("" if px else " (regra do GEO5)") + ". A sobrecarga sobre a terra do talão entra como carga vertical.",
+             "Terreno quebrado: envoltória dos empuxos de cada reta do terreno prolongada até o muro" + ("" if px else " (GEO5, Distribution of Earth Pressures in case of Broken Terrain)") + ". Atrás de um degrau vertical que desce, o empuxo passa a ser o do terreno de baixo a partir da profundidade em que a reta a 45° + φ′/2, saindo da borda, encontra o paramento.",
              "Tombamento em torno do bordo da frente da base; deslizamento e tensões no plano da base.",
              "Capacidade de carga por Vesić (1975), com largura efetiva d − 2e e carga inclinada." if c["R_modo"] == "calculada" else
              "Capacidade de carga da fundação informada nos dados.",
@@ -103,7 +112,7 @@ def documento(c, r, g, figs, geo=None, comp=None, otim=None):
              "Estabilidade global por Bishop simplificado (1955), com busca do círculo crítico por baixo da base."])
     d.tab(["Fator", "Mínimo exigido"], [["Tombamento", br(c["FS_o"])], ["Deslizamento", br(c["FS_s"])], ["Capacidade de carga", br(c["FS_b"])],
                                         ["Estabilidade global", br(c["FS_g"])], ["e/B máximo", br(c["e_adm"], 3)]],
-          "Valores dos dados de entrada. A configuração Brasil do GEO5 usa 1,50 no tombamento, 1,30 no deslizamento, 1,50 na base e e/B de 0,333.",
+          "Valores dos dados de entrada." if px else "Valores dos dados de entrada. A configuração Brasil do GEO5 usa 1,50 no tombamento, 1,30 no deslizamento, 1,50 na base e e/B de 0,333.",
           "Fatores de segurança exigidos")
     # ---------------------------------------------------------------- 4
     d.h(1, "Empuxo ativo")
@@ -144,7 +153,7 @@ def documento(c, r, g, figs, geo=None, comp=None, otim=None):
         + (f", menos {br(A['area_sub'], 3)} m² × {br(GAMMA_W)} kN/m³ de empuxo da água na parte submersa" if A["area_sub"] else "") + f" = {br(A['Fz'])} kN/m.")
     if not r.get("sigma"):
         d.p("**A resultante cai fora da base: o muro tomba. Aumente a base ou o peso e calcule de novo.**")
-        d.referencias(REFS)
+        d.referencias(refs)
         return d
     d.h(2, "Tombamento")
     d.eq(rf"FS=\frac{{M_{{res}}}}{{M_{{tomb}}}}=\frac{{{tx(r['Mres'])}}}{{{tx(r['Movr'])}}}={tx(r['FS_o']) if not math.isinf(r['FS_o']) else chr(92) + 'infty'}")
@@ -209,6 +218,8 @@ def documento(c, r, g, figs, geo=None, comp=None, otim=None):
               [[br(a["geometria"][x]) for x in cp] + [br(a["area"], 3), br(a["FS_o"]), br(a["FS_s"]), br(a["FS_b"]), br(a["e_rel"], 3), br(a["FS_g"])]
                for a in otim["alternativas"]], titulo="Seções de menor área que atendem")
     # ---------------------------------------------------------------- 9
+    if px and plx["rodadas"]:
+        mpx.capitulo(d, c, plx["o"], r, g, plx["rodadas"], plx["figs"])
     if geo:
         d.h(1, "Conferência no GEO5")
         d.p("O mesmo caso foi calculado no GEO5 2024, módulo Gravity Wall, configuração Brasil. O programa preenche os quadros do GEO5, roda a análise e lê o relatório.")
@@ -220,13 +231,13 @@ def documento(c, r, g, figs, geo=None, comp=None, otim=None):
         d.p("**Os dois cálculos conferem dentro da tolerância.**" if comp["confere"] else
             "**A diferença é conhecida neste tipo de terreno e fica a favor da segurança** (ver a nota da tabela)." if comp["conhecida"] else
             "**Os fatores de segurança, os momentos e a tensão na base conferem; algumas parcelas de empuxo diferem** (ver a nota da tabela)." if comp["parcelas"] else "**Há diferença acima da tolerância: " + "; ".join(comp["fora"]) + ".**")
-    d.referencias(REFS)
+    d.referencias(refs)
     return d
 
 
-def gerar(c, r, g, figs, pasta, geo=None, comp=None, otim=None, formatos=("pdf", "docx"), log=print):
+def gerar(c, r, g, figs, pasta, geo=None, comp=None, otim=None, formatos=("pdf", "docx"), log=print, plx=None):
     pasta = Path(pasta)
-    d = documento(c, r, g, figs, geo, comp, otim)
+    d = documento(c, r, g, figs, geo, comp, otim, plx)
     out = {"html": str(para_html(d, pasta / "memoria.html"))}
     if "pdf" in formatos:
         pdf, _ = para_pdf(para_latex(d, pasta / "latex", "memoria"), pasta / "memoria.html", log)

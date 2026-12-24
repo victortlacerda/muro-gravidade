@@ -3,12 +3,12 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Muro de gravidade · GEO5</title>
+<title>Muro de gravidade · {{PROGRAMA}}</title>
 <link rel="stylesheet" href="estilo.css">
 </head>
-<body>
+<body data-programa="{{ID}}">
 <header>
-  <div><h1>Muro de gravidade</h1><p>Cálculo manual, otimizador e conferência no GEO5 2024 (Gravity Wall)</p></div>
+  <div><h1>Muro de gravidade</h1><p data-prog="geo5">Cálculo manual, otimizador e conferência no GEO5 2024 (Gravity Wall)</p><p data-prog="plaxis">Cálculo manual, otimizador e análise por elementos finitos no PLAXIS 2D</p></div>
   <div class="acoes"><label>Exemplo <select id="exemplo"></select></label>
     <button id="abrir">Abrir caso</button><button id="salvar">Salvar caso</button><input type="file" id="arquivo" accept=".json" hidden></div>
 </header>
@@ -16,25 +16,25 @@
 <section id="entrada">
   <nav id="abas">
     <button data-aba="muro" class="ativa">Muro</button><button data-aba="terreno">Terreno e água</button><button data-aba="solo">Solo</button>
-    <button data-aba="criterios">Critérios</button><button data-aba="otimizador">Otimizador</button><button data-aba="calcular">Calcular</button>
+    <button data-aba="criterios">Critérios</button><button data-aba="otimizador">Otimizador</button><button data-aba="plaxis" data-prog="plaxis">PLAXIS</button><button data-aba="calcular">Calcular</button>
   </nav>
 
   <div class="aba" id="aba-muro">
-    <h2>Identificação <small>Project</small></h2>
+    <h2>Identificação <small data-prog="geo5">Project</small><small data-prog="plaxis">Project properties</small></h2>
     <div class="campos">
       <label class="largo">Nome do caso<input data-c="nome" type="text"></label>
       <label class="largo">Obra<input data-c="obra" type="text"></label>
       <label class="largo">Responsável<input data-c="autor" type="text"></label>
     </div>
-    <h2>Forma do muro <small>Geometry</small></h2>
-    <p class="dica">Escolha a figura. São as mesmas do quadro Geometry do GEO5; a última é a forma por pontos.</p>
+    <h2>Forma do muro <small data-prog="geo5">Geometry</small><small data-prog="plaxis">Structures: soil polygon</small></h2>
+    <p class="dica">Escolha a figura. <span data-prog="geo5">São as mesmas do quadro Geometry do GEO5; a última</span><span data-prog="plaxis">A última</span> é a forma por pontos.</p>
     <div id="formas" class="figuras"></div><p id="forma-nome" class="escolhida"></p>
     <div id="campos-forma" class="campos"></div>
     <label id="pontos-forma" hidden>Pontos da seção, x z em metros, separados por ponto e vírgula
       <textarea data-g="pontos" rows="3"></textarea>
       <span class="dica">Comece em 0 0, o topo do tardoz, desça pelo lado da terra, passe pelo fundo e suba pela face da frente. x é positivo para a terra e z é positivo para baixo.
       Ex.: 0 0; 0 3; 0.5 3; 0.5 3.6; -1.8 3.6; -1.8 3; -1.2 3; -0.6 0</span></label>
-    <h2>Material <small>Material</small></h2>
+    <h2>Material <small data-prog="geo5">Material</small><small data-prog="plaxis">Material sets: Linear elastic, Non-porous</small></h2>
     <div class="campos">
       <label>Peso específico do muro γ (kN/m³)<input data-c="gama_muro" type="number" step="any"><span class="dica">Concreto simples: 24 na NBR 6118. Pedra argamassada: conforme a pedra.</span></label>
       <label>Verificação das seções<select data-m="tipo"><option value="concreto">Concreto simples (NBR 6118)</option><option value="admissiveis">Tensões admissíveis (pedra, alvenaria)</option></select></label>
@@ -44,31 +44,31 @@
       <label data-se="admissiveis">Compressão admissível (kPa)<input data-m="sig_c" type="number" step="any"></label>
       <label data-se="admissiveis">Tração admissível (kPa)<input data-m="sig_t" type="number" step="any"><span class="dica">0 se o material não resiste à tração.</span></label>
       <label data-se="admissiveis">Cisalhamento admissível (kPa)<input data-m="tau" type="number" step="any"></label>
-      <label class="largo">Juntas de concretagem a verificar, z em metros<input data-c="juntas" type="text"><span class="dica">Profundidades no fuste, separadas por espaço. Vazio: só a base do fuste. (Construction joint)</span></label>
+      <label class="largo">Juntas de concretagem a verificar, z em metros<input data-c="juntas" type="text"><span class="dica">Profundidades no fuste, separadas por espaço. Vazio: só a base do fuste.<span data-prog="geo5"> (Construction joint)</span></span></label>
     </div>
   </div>
 
   <div class="aba" id="aba-terreno" hidden>
-    <h2>Terreno atrás do muro <small>Terrain</small></h2>
-    <p class="dica">As mesmas 11 figuras do quadro Terrain do GEO5. A última é o terreno por pontos.</p>
+    <h2>Terreno atrás do muro <small data-prog="geo5">Terrain</small><small data-prog="plaxis">Structures: soil polygon</small></h2>
+    <p class="dica"><span data-prog="geo5">As mesmas 11 figuras do quadro Terrain do GEO5. </span>A última é o terreno por pontos.</p>
     <div id="terrenos" class="figuras"></div><p id="terreno-nome" class="escolhida"></p>
     <div class="campos"><label>h: profundidade do terreno abaixo do topo do muro (m)<input data-t="h" type="number" step="any"></label></div>
     <div id="campos-terreno" class="campos"></div>
     <label id="pontos-terreno" hidden>Pontos do terreno, x z em metros, separados por ponto e vírgula
       <textarea data-t="pontos" rows="2"></textarea><span class="dica">Do muro para trás. x positivo para a terra; z negativo sobe, z positivo desce. Ex.: 0 0; 1 0; 3 -1.5; 5 -1.5</span></label>
-    <h2>Sobrecarga <small>Surcharge</small></h2>
+    <h2>Sobrecarga <small data-prog="geo5">Surcharge</small><small data-prog="plaxis">Structures: line load</small></h2>
     <div class="campos"><label>q em toda a superfície (kPa)<input data-c="q" type="number" step="any"></label></div>
-    <h2>Água <small>Water</small></h2>
+    <h2>Água <small data-prog="geo5">Water</small><small data-prog="plaxis">Flow conditions: water level</small></h2>
     <div class="campos">
       <label>h1: nível d'água atrás, abaixo do topo (m)<input data-c="h1" type="number" step="any"><span class="dica">Vazio: sem água.</span></label>
       <label>h2: nível d'água na frente, abaixo do topo (m)<input data-c="h2" type="number" step="any"><span class="dica">Vazio: sem água na frente.</span></label>
-      <label>Subpressão na base<select data-c="uplift"><option value="not considered">não considerar (not considered)</option><option value="linear">linear (linear)</option></select></label>
+      <label>Subpressão na base<select data-c="uplift"><option value="not considered">não considerar</option><option value="linear">linear</option></select><span class="dica" data-prog="plaxis">Vale para o cálculo manual. No PLAXIS a subpressão sempre age.</span></label>
     </div>
-    <h2>Solo na frente do muro <small>FF resistance</small></h2>
+    <h2>Solo na frente do muro <small data-prog="geo5">FF resistance</small></h2>
     <div class="campos">
-      <label>Resistência da frente<select data-f="tipo"><option value="nao">não considerar</option><option value="at rest">empuxo em repouso (at rest)</option>
-        <option value="reduced">1/3 do passivo + 2/3 do repouso</option><option value="passive">empuxo passivo (passive)</option></select>
-        <span class="dica">Contar com o solo da frente só se ele não puder ser escavado ou erodido.</span></label>
+      <label>Resistência da frente<select data-f="tipo"><option value="nao">não considerar</option><option value="at rest">empuxo em repouso</option>
+        <option value="reduced">1/3 do passivo + 2/3 do repouso</option><option value="passive">empuxo passivo</option></select>
+        <span class="dica">Contar com o solo da frente só se ele não puder ser escavado ou erodido.</span><span class="dica" data-prog="plaxis">No PLAXIS: "não considerar" põe só o peso desse solo; nas outras opções ele entra como solo.</span></label>
       <label>h: espessura de solo na frente (m)<input data-f="h" type="number" step="any"><span class="dica">Do bordo da base até a superfície. Conta também no embutimento da capacidade de carga.</span></label>
       <label>f: sobrecarga na frente (kPa)<input data-f="f" type="number" step="any"></label>
       <label>Solo da frente<select data-f="solo"></select></label>
@@ -76,12 +76,12 @@
   </div>
 
   <div class="aba" id="aba-solo" hidden>
-    <h2>Camadas <small>Profile, Soils</small></h2>
+    <h2>Camadas <small data-prog="geo5">Profile, Soils</small><small data-prog="plaxis">Material sets: soil and interfaces</small></h2>
     <p class="dica">De cima para baixo, a partir do topo do muro. A última camada continua para baixo. Se o terreno sobe atrás do muro, o que fica acima do topo é da 1ª camada.</p>
-    <div class="rolar"><table id="camadas"><thead><tr><th>Nome</th><th>espessura (m)</th><th>γ (kN/m³)</th><th>γ<sub>sat</sub> (kN/m³)</th><th>φ′ (°)</th><th>c′ (kPa)</th><th>δ (°)</th><th>E (MPa)</th><th>ν</th><th></th></tr></thead><tbody></tbody></table></div>
+    <div class="rolar"><table id="camadas"><thead><tr><th>Nome</th><th>espessura (m)</th><th>γ (kN/m³)</th><th>γ<sub>sat</sub> (kN/m³)</th><th>φ′ (°)</th><th>c′ (kPa)</th><th>δ (°)</th><th>E (MPa)</th><th>ν</th><th data-prog="plaxis">R<sub>inter</sub></th><th></th></tr></thead><tbody></tbody></table></div>
     <button id="mais-camada">+ camada</button>
-    <p class="dica">δ é o atrito entre o solo e o tardoz (0 a φ′; a favor da segurança, 0). E e ν entram só no arquivo do GEO5, que exige o módulo do solo; não mudam o empuxo nem os fatores de segurança.</p>
-    <h2>Contato da base com o solo <small>Foundation</small></h2>
+    <p class="dica">δ é o atrito entre o solo e o tardoz (0 a φ′; a favor da segurança, 0). <span data-prog="geo5">E e ν entram só no arquivo do GEO5, que exige o módulo do solo; não mudam o empuxo nem os fatores de segurança.</span><span data-prog="plaxis">δ vale para o cálculo manual. E e ν são o E′ref e o ν do material no PLAXIS e mandam nos deslocamentos. R<sub>inter</sub> é a resistência da interface entre o muro e o solo, de 0 a 1: tan φ da interface = R<sub>inter</sub> · tan φ′. Sem ensaio, o manual do PLAXIS indica cerca de 2/3.</span></p>
+    <h2>Contato da base com o solo <small data-prog="geo5">Foundation</small><small data-prog="plaxis">interface da base</small></h2>
     <div class="campos">
       <label>Atrito na base<select data-d="tipo"><option value="profile">φ′ e c′ do solo sob a base</option><option value="angle">ângulo de atrito ψ informado</option><option value="mu">coeficiente de atrito μ informado</option></select></label>
       <label data-fd="angle">ψ (°)<input data-d="psi" type="number" step="any"></label>
@@ -91,20 +91,20 @@
   </div>
 
   <div class="aba" id="aba-criterios" hidden>
-    <h2>Fatores de segurança mínimos <small>Settings</small></h2>
+    <h2>Fatores de segurança mínimos <small data-prog="geo5">Settings</small></h2>
     <p class="dica">O muro só passa se cada valor calculado atingir o mínimo daqui.</p>
     <div class="campos">
-      <label>Tombamento (SF<sub>o</sub>)<input data-c="FS_o" type="number" step="any"><span class="dica">NBR 11682: 2,0. Configuração Brasil do GEO5: 1,50.</span></label>
-      <label>Deslizamento (SF<sub>s</sub>)<input data-c="FS_s" type="number" step="any"><span class="dica">NBR 11682: 1,5. Configuração Brasil do GEO5: 1,30.</span></label>
-      <label>Capacidade de carga (SF<sub>b</sub>)<input data-c="FS_b" type="number" step="any"><span class="dica">NBR 11682: 3,0. Configuração Brasil do GEO5: 1,50.</span></label>
-      <label>Estabilidade global<input data-c="FS_g" type="number" step="any"><span class="dica">NBR 11682: de 1,3 a 1,5, conforme o risco.</span></label>
-      <label>e/B máximo<input data-c="e_adm" type="number" step="any"><span class="dica">0,333 no GEO5. Use 0,167 para manter toda a base comprimida.</span></label>
+      <label>Tombamento (SF<sub>o</sub>)<input data-c="FS_o" type="number" step="any"><span class="dica">NBR 11682: 2,0.<span data-prog="geo5"> Configuração Brasil do GEO5: 1,50.</span></span></label>
+      <label>Deslizamento (SF<sub>s</sub>)<input data-c="FS_s" type="number" step="any"><span class="dica">NBR 11682: 1,5.<span data-prog="geo5"> Configuração Brasil do GEO5: 1,30.</span></span></label>
+      <label>Capacidade de carga (SF<sub>b</sub>)<input data-c="FS_b" type="number" step="any"><span class="dica">NBR 11682: 3,0.<span data-prog="geo5"> Configuração Brasil do GEO5: 1,50.</span></span></label>
+      <label>Estabilidade global<input data-c="FS_g" type="number" step="any"><span class="dica">NBR 11682: de 1,3 a 1,5, conforme o risco.<span data-prog="plaxis"> Vale para o Bishop e para o ΣMsf do PLAXIS.</span></span></label>
+      <label>e/B máximo<input data-c="e_adm" type="number" step="any"><span class="dica"><span data-prog="geo5">0,333 no GEO5. </span><span data-prog="plaxis">0,333: resultante no terço central dobrado. </span>Use 0,167 para manter toda a base comprimida.</span></label>
     </div>
-    <h2>Fundação <small>Bearing cap.</small></h2>
+    <h2>Fundação <small data-prog="geo5">Bearing cap.</small></h2>
     <div class="campos">
       <label>Capacidade de carga R<select data-c="R_modo"><option value="calculada">calculada por Vesić com o solo da base</option><option value="informada">informada (ensaio ou laudo)</option></select></label>
       <label id="campo-R">R (kPa)<input data-c="R" type="number" step="any"></label>
-      <label>Forma da tensão na base<select data-c="tensao"><option value="rectangle">retangular em d − 2e (rectangle)</option><option value="trapezoid">linear (trapezoid)</option></select></label>
+      <label>Forma da tensão na base<select data-c="tensao"><option value="rectangle">retangular em d − 2e</option><option value="trapezoid">linear</option></select></label>
     </div>
   </div>
 
@@ -116,13 +116,22 @@
     <div id="alternativas"></div>
   </div>
 
+  <div class="aba" id="aba-plaxis" hidden>
+    <h2>Abrir o PLAXIS 2D</h2>
+    <p class="dica">O programa conversa com o PLAXIS pelo servidor de scripts (Expert &gt; Configure remote scripting server). O botão abre o PLAXIS já com a porta e a senha daqui.</p>
+    <div class="campos"><label>Senha do servidor de scripts<input id="senha" type="password" autocomplete="off"><span class="dica">Não é gravada no caso. Vazia: usa windows\senha_plaxis.txt, se existir.</span></label></div>
+    <p><button id="abrir-plaxis">Abrir o PLAXIS</button> <span id="msg-plaxis"></span></p>
+    <div id="campos-plaxis"></div>
+  </div>
+
   <div class="aba" id="aba-calcular" hidden>
     <h2>Calcular</h2>
     <div class="rodar">
       <button id="so-memoria" class="principal">Cálculo manual e memória</button>
-      <p class="dica">Usa a seção da aba Muro. Não abre o GEO5.</p>
-      <button id="com-geo5" class="principal">Cálculo manual, GEO5 e memória</button>
-      <p class="dica">Abre o Sheeting Check e o Gravity Wall no seu computador, preenche tudo, calcula e compara. Não use o teclado nem o mouse enquanto o GEO5 trabalha.</p>
+      <p class="dica">Usa a seção da aba Muro.<span data-prog="geo5"> Não abre o GEO5.</span><span data-prog="plaxis"> Não usa o PLAXIS.</span></p>
+      <button id="com-geo5" class="principal">Cálculo manual, {{PROGRAMA}} e memória</button>
+      <p class="dica" data-prog="plaxis">Precisa do PLAXIS 2D aberto com o servidor de scripts (aba PLAXIS). O programa cria um projeto novo nele: salve antes o que estiver aberto. Não use o PLAXIS enquanto ele calcula.</p>
+      <p class="dica" data-prog="geo5">Abre o Sheeting Check e o Gravity Wall no seu computador, preenche tudo, calcula e compara. Não use o teclado nem o mouse enquanto o GEO5 trabalha.</p>
       <label class="linha"><input type="checkbox" id="usar-otim"> Procurar antes a seção de menor área com o otimizador</label>
     </div>
     <p id="msg-rodar"></p><div id="arquivos"></div><div id="comparacao"></div><pre id="log" hidden></pre>

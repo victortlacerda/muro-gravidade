@@ -2,7 +2,8 @@
 const $ = (id) => document.getElementById(id), $$ = (s) => [...document.querySelectorAll(s)];
 const br = (v, c = 2) => v == null ? "–" : Number(v).toLocaleString("pt-BR", { minimumFractionDigits: c, maximumFractionDigits: c });
 const esc = (t) => String(t).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
-const COLS = ["nome", "espessura", "gamma", "gamma_sat", "phi", "c", "delta", "E", "nu"];
+const PLX = document.body.dataset.programa === "plaxis";
+const COLS = ["nome", "espessura", "gamma", "gamma_sat", "phi", "c", "delta", "E", "nu", ...(PLX ? ["Rinter"] : [])];
 let cat = null, caso = null, exemplos = [], pedido = 0, relogio = null;
 
 async function api(url, corpo) {
@@ -103,9 +104,30 @@ function abrir(c) {
   $$("[data-c]").forEach((i) => { const v = caso[i.dataset.c]; i.value = Array.isArray(v) ? v.join(" ") : v ?? ""; });
   for (const [at, o] of [["m", caso.material], ["f", caso.ff], ["d", caso.fundacao]]) $$(`[data-${at}]`).forEach((i) => { i.value = o[i.dataset[at]] ?? ""; });
   document.querySelector('input[data-t="h"]').value = caso.terreno.h;
+  if (PLX) mostrarPlaxis();
   mostrarForma(); mostrarTerreno(); condicoes(); mudou();
 }
+// campos da aba PLAXIS, montados com a lista do servidor (nome no PLAXIS e explicação)
+function mostrarPlaxis() {
+  const o = caso.plaxis ??= {}, div = $("campos-plaxis"); div.innerHTML = "";
+  for (const g of new Set(cat.plaxis.map((c) => c.grupo))) {
+    const h = document.createElement("h2"), d = document.createElement("div"); h.textContent = g; d.className = "campos";
+    for (const c of cat.plaxis.filter((x) => x.grupo === g)) {
+      if (o[c.id] === undefined) o[c.id] = c.padrao;
+      const l = document.createElement("label"); l.append(c.rotulo + (c.un ? ` (${c.un})` : ""));
+      const i = document.createElement(c.tipo === "opcao" ? "select" : "input");
+      if (c.tipo === "opcao") i.innerHTML = c.opcoes.map(([v, r]) => `<option value="${esc(v)}">${esc(r)}</option>`).join(""); else { i.type = c.tipo === "txt" ? "text" : "number"; i.step = "any"; }
+      i.dataset.p = c.id; i.value = o[c.id] ?? "";
+      const s = document.createElement("span"); s.className = "dica"; s.textContent = c.dica; l.append(i, s);
+      if (c.tipo === "txt") l.className = "largo";
+      if (c.id.startsWith("hs_")) l.dataset.hs = "";
+      d.append(l);
+    }
+    div.append(h, d);
+  }
+}
 function condicoes() {
+  $$("[data-hs]").forEach((l) => { l.hidden = caso.plaxis.modelos === "MC"; });
   $$("[data-se]").forEach((l) => { l.hidden = l.dataset.se !== caso.material.tipo; });
   $$("[data-fd]").forEach((l) => { l.hidden = !l.dataset.fd.split(" ").includes(caso.fundacao.tipo); });
   $("campo-R").hidden = caso.R_modo !== "informada";
@@ -114,7 +136,7 @@ document.addEventListener("input", (e) => {
   const d = e.target.dataset; if (!caso || !d) return;
   const v = valor(e.target);
   if (d.c) caso[d.c] = v; else if (d.g) caso.geometria[d.g] = v; else if (d.t) caso.terreno[d.t] = v; else if (d.m) caso.material[d.m] = v;
-  else if (d.f) caso.ff[d.f] = v; else if (d.d) caso.fundacao[d.d] = v; else if (d.k) lerCamadas();
+  else if (d.f) caso.ff[d.f] = v; else if (d.d) caso.fundacao[d.d] = v; else if (d.k) lerCamadas(); else if (d.p) caso.plaxis[d.p] = v;
   else if (d.o) { (caso.otimizador ??= {})[d.o] = v; return; } else return;
   condicoes(); mudou();
 });
@@ -267,7 +289,7 @@ $("otimizar").onclick = async () => {
 };
 async function rodar(geo5) {
   $("msg-rodar").textContent = ""; $("arquivos").innerHTML = $("comparacao").innerHTML = "";
-  try { await api("/api/executar", { caso, geo5, otimizar: $("usar-otim").checked }); acompanhar(); } catch (e) { $("msg-rodar").innerHTML = `<span class="nok">${esc(e.message)}</span>`; }
+  try { await api("/api/executar", { caso, geo5, otimizar: $("usar-otim").checked, senha: PLX ? $("senha").value : undefined }); acompanhar(); } catch (e) { $("msg-rodar").innerHTML = `<span class="nok">${esc(e.message)}</span>`; }
 }
 async function acompanhar() {
   const s = await api("/api/estado"), b = [$("so-memoria"), $("com-geo5")];
@@ -279,9 +301,23 @@ async function acompanhar() {
   const r = s.resultado, nomes = { pdf: "Memória em PDF", docx: "Memória em Word", html: "Memória no navegador" };
   $("msg-rodar").innerHTML = r.ok ? '<span class="ok">O muro atende a todas as verificações.</span>' : '<span class="nok">O muro não atende a todas as verificações.</span>';
   $("arquivos").innerHTML = "<p>" + ["pdf", "docx", "html"].filter((k) => r.arquivos[k]).map((k) => `<a href="${r.arquivos[k]}" target="_blank">${nomes[k]}</a>`).join(" · ") + `</p><p class="dica">Pasta: ${esc(r.pasta)}</p>`;
+  if (r.plaxis) $("comparacao").innerHTML = r.plaxis.map(rodadaPlaxis).join("");
   if (r.comparacao) $("comparacao").innerHTML = `<h2>Este cálculo × GEO5: ${r.comparacao.confere ? '<span class="ok">confere</span>' : r.comparacao.conhecida ? '<span class="ok">diferença conhecida, a favor da segurança</span>' : r.comparacao.parcelas ? '<span class="ok">resultados conferem, parcelas com pequena diferença</span>' : '<span class="nok">há diferença</span>'}</h2><table><tr><th>Grandeza</th><th>este cálculo</th><th>GEO5</th><th>diferença</th></tr>` +
     r.comparacao.linhas.map((l) => `<tr><td>${l.nome}</td><td>${br(l.app, l.casas)}</td><td>${br(l.geo5, l.casas)}</td><td class="${l.ok ? "" : "nok"}">${br(l.dif, 1)} %</td></tr>`).join("") + `</table><p class="dica">${esc(r.comparacao.nota)}</p>`;
 }
+function rodadaPlaxis(v) {
+  const t = `<h2>PLAXIS 2D, ${v.modelo === "HS" ? "Hardening soil" : "Mohr-Coulomb"}</h2>`;
+  if (v.erro) return t + `<p class="nok">${esc(v.erro)}</p>`;
+  const u = v.fases.at(-1), F = v.forcas, x = caso, L = [`<tr><td>ΣMsf (fase Safety)</td><td>${br(v.FS)}</td><td>≥ ${br(x.FS_g)}</td><td>${situacao(v.verificacoes.global)}</td></tr>`];
+  if (u) L.push(`<tr><td>Deslocamento horizontal do topo (mm)</td><td>${br(u.u_topo, 1)}</td><td>${x.plaxis.u_max ? "≤ " + br(x.plaxis.u_max, 1) : "só informa"}</td><td>${x.plaxis.u_max ? situacao(v.verificacoes.deslocamento) : ""}</td></tr>`);
+  if (F && F.equilibrio && !F.instavel) for (const [n, k, e, w, s, c] of [["Tombamento", "FS_o", "FS_o", "tombamento", "≥", 2], ["Deslizamento", "FS_s", "FS_s", "deslizamento", "≥", 2], ["Excentricidade e/B", "e_rel", "e_adm", "excentricidade", "≤", 3], ["Capacidade de carga", "FS_b", "FS_b", "capacidade", "≥", 2]])
+    L.push(`<tr><td>${n}, com as forças do PLAXIS</td><td>${F[k] == null ? "sem ação" : br(F[k], c)}</td><td>${s} ${br(x[e], c)}</td><td>${situacao(F.verificacoes[w])}</td></tr>`);
+  return t + `<table><tr><th>Verificação</th><th>PLAXIS</th><th>exigido</th><th></th></tr>${L.join("")}</table>` + v.avisos.map((a) => `<p class="nok">${esc(a)}</p>`).join("");
+}
+if (PLX) $("abrir-plaxis").onclick = async () => {
+  try { await api("/api/abrir_plaxis", { exe: caso.plaxis.exe, porta: caso.plaxis.porta, senha: $("senha").value }); $("msg-plaxis").textContent = "Abrindo. Espere a janela do PLAXIS carregar antes de calcular."; }
+  catch (e) { $("msg-plaxis").innerHTML = `<span class="nok">${esc(e.message)}</span>`; }
+};
 $("so-memoria").onclick = () => rodar(false); $("com-geo5").onclick = () => rodar(true);
 
 // ---------------------------------------------------------------- abas, arquivos, início

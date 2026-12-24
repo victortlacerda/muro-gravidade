@@ -19,6 +19,7 @@ TIPOS = {".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=u
          ".json": "application/json; charset=utf-8", ".txt": "text/plain; charset=utf-8"}
 ESTADO = {"rodando": False, "log": [], "resultado": None, "erro": None}
 TRAVA = threading.Lock()
+PROGRAMA = {"id": "geo5", "nome": "GEO5"}
 
 
 def limpo(o):
@@ -30,6 +31,14 @@ def limpo(o):
     if isinstance(o, (list, tuple)):
         return [limpo(v) for v in o]
     return o.item() if hasattr(o, "item") else o
+
+
+def conferir_entrada(caso):
+    c = C.normalizar(caso)
+    if PROGRAMA["id"] == "plaxis":
+        from .plaxis import opcoes
+        opcoes.normalizar(caso, c)
+    return c
 
 
 def catalogo():
@@ -45,6 +54,9 @@ def catalogo():
         d = {**demo, **({"z2": 1.6} if k == 9 else {})}
         ts.append({"id": k, "nome": nome, "pts": terrenos.rel({"forma": k, **d}),
                    "campos": [{"id": x, "rotulo": terrenos.ROTULOS[x]} for x in campos if x != "pontos"]})
+    if PROGRAMA["id"] == "plaxis":
+        from .plaxis import opcoes
+        return {"formas": fs, "terrenos": ts, "plaxis": opcoes.CAMPOS}
     return {"formas": fs, "terrenos": ts}
 
 
@@ -57,7 +69,7 @@ def croqui(caso):
 
 
 def resumo(caso):
-    c = C.normalizar(caso)
+    c = conferir_entrada(caso)
     r = calculo.calcular(c)
     g = estabilidade.calcular(c, r["seccao"])
     from .memoria import NOMES
@@ -69,10 +81,10 @@ def resumo(caso):
 
 def _rodar(d):
     try:
-        r = fluxo.executar(d["caso"], geo5=bool(d.get("geo5")), otimizar=bool(d.get("otimizar")), formatos=d.get("formatos") or ("pdf", "docx"),
+        r = fluxo.executar(d["caso"], geo5=bool(d.get("geo5")), otimizar=bool(d.get("otimizar")), formatos=d.get("formatos") or ("pdf", "docx"), programa=PROGRAMA["id"], senha=d.get("senha"),
                            log=lambda s: ESTADO["log"].append(str(s)))
         base = Path(r["pasta"])
-        ESTADO["resultado"] = {"ok": r["ok"], "pasta": r["pasta"], "comparacao": r["comparacao"],
+        ESTADO["resultado"] = {"ok": r["ok"], "pasta": r["pasta"], "comparacao": r["comparacao"], "plaxis": r.get("plaxis"),
                                "arquivos": {k: f"/resultados/{base.name}/{Path(v).name}" for k, v in r["arquivos"].items()}}
     except Exception as e:  # noqa: BLE001
         ESTADO["erro"] = str(e)
@@ -113,6 +125,9 @@ class Tratador(BaseHTTPRequestHandler):
             return self._json([{"nome": p.stem, "caso": json.loads(p.read_text(encoding="utf-8"))} for p in sorted((RAIZ / "exemplos").glob("*.json"))])
         if u == "/api/estado":
             return self._json(ESTADO)
+        if u in ("/", "/index.html"):
+            t = (INTERFACE / "index.html").read_text(encoding="utf-8").replace("{{PROGRAMA}}", PROGRAMA["nome"]).replace("{{ID}}", PROGRAMA["id"])
+            return self._enviar(t.encode("utf-8"), TIPOS[".html"])
         raiz, rel = (fluxo.RESULTADOS, u[len("/resultados/"):]) if u.startswith("/resultados/") else (INTERFACE, u.strip("/") or "index.html")
         arq = (raiz / rel).resolve()
         if arq.is_relative_to(raiz.resolve()) and arq.is_file() and arq.suffix in TIPOS:
@@ -131,8 +146,15 @@ class Tratador(BaseHTTPRequestHandler):
                 return self._json(resumo(d["caso"]))
             if u == "/api/otimizar":
                 return self._json(otimizador.buscar(C.normalizar(d["caso"])))
+            if u == "/api/abrir_plaxis" and PROGRAMA["id"] == "plaxis":
+                from .plaxis import motor
+                try:
+                    motor.abrir(d["exe"], d["porta"], motor.ler_senha(d.get("senha")))
+                except motor.ErroConexao as e:
+                    return self._json({"erro": str(e)}, 400)
+                return self._json({"ok": True})
             if u == "/api/executar":
-                C.normalizar(d["caso"])
+                conferir_entrada(d["caso"])
                 with TRAVA:
                     if ESTADO["rodando"]:
                         return self._json({"erro": "Já há um cálculo rodando"}, 409)
@@ -148,7 +170,8 @@ class Servidor(ThreadingHTTPServer):
     allow_reuse_address = False            # no Windows, True deixaria dois programas na mesma porta
 
 
-def servir(porta=8796, abrir=True):
+def servir(porta=8796, abrir=True, programa="geo5"):
+    PROGRAMA.update({"plaxis": {"id": "plaxis", "nome": "PLAXIS 2D"}}.get(programa, {}))
     for p in range(porta, porta + 20):         # outro programa pode estar usando a porta: tenta a seguinte
         try:
             srv = Servidor(("127.0.0.1", p), Tratador)
