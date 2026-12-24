@@ -49,6 +49,13 @@ def conferir(rot, geo, ter, **k):
         assert abs(L["tardoz"] - Lt) < 0.01, f"{rot}: interface do tardoz {L['tardoz']:.3f} de {Lt:.3f}"
     assert abs(L["base"] - s["L"]) < 0.01, f"{rot}: interface da base {L['base']:.3f} de {s['L']:.3f}"
     assert (L["frente"] > 0) == m["frente_real"], f"{rot}: interface da frente"
+    # carga ou interface fora dos lados da malha é ignorada pelo PLAXIS sem aviso
+    lados = {frozenset(l) for r in m["regioes"] for l in zip(r["pts"], r["pts"][1:] + r["pts"][:1])}
+    for nome, tr in (("sobrecarga", m["trechos_q"]), ("carga na frente", m["trechos_frente"]), ("interface", [(k["a"], k["b"]) for k in m["contatos"]])):
+        assert all(frozenset(t) in lados for t in tr), f"{rot}: {nome} fora dos lados dos blocos"
+    assert abs(sum(b[0] - a[0] for a, b in m["trechos_q"]) - (m["terreno"][-1][0] - m["terreno"][0][0])) < 0.01, f"{rot}: sobrecarga não cobre o terreno"
+    if m["q_frente"] > 0:
+        assert abs(sum(b[0] - a[0] for a, b in m["trechos_frente"]) - (m["x_frente"][1] - xmin)) < 0.01, f"{rot}: carga da frente incompleta"
     return m
 
 

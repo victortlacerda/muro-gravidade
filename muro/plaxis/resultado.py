@@ -217,6 +217,12 @@ def resumir(c, o, m, info, res, manual):
         fim = cv["msf"][-5:]
         if (max(fim) - min(fim)) / max(fim) > 0.01:
             out["avisos"].append("a curva ΣMsf não tem patamar no fim da fase Safety: aumente os Max steps e confira o FS")
+        elif len(cv["msf"]) >= 8:
+            meio, ult = cv["u_mm"][len(cv["u_mm"]) // 2], cv["u_mm"][-1]
+            out["local"] = abs(ult - meio) < 0.05 * max(abs(meio), 1e-9)
+            if out["local"]:              # na ruptura do muro, o topo continua andando no patamar
+                out["avisos"].append("no patamar da curva ΣMsf o muro parou de andar: a ruptura é de um trecho de solo longe dele, "
+                                     "e o FS do muro é maior que este ΣMsf. Veja a figura do mecanismo")
     else:
         out["avisos"].append("a curva ΣMsf não foi lida: confira o patamar no Output")
     ver = {"global": res["FS"] is not None and res["FS"] >= c["FS_g"]}

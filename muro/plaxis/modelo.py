@@ -45,7 +45,13 @@ def _pts(p):
 def terreno_ate(c, xmax):
     """O último ponto do caso só dá a direção do trecho sem fim: aqui ele vai até o contorno."""
     at = Atras(c)
-    return [(x, -z) for x, z in at.terreno[:-1]] + [(xmax, -float(at.z_terreno(xmax)))]
+    q = [(x, -z) for x, z in at.terreno[:-1]] + [(xmax, -float(at.z_terreno(xmax)))]
+    out = q[:1]
+    for b, d in zip(q[1:], q[2:]):                    # ponto alinhado com os vizinhos some nos blocos: não pode partir a carga
+        a = out[-1]
+        if abs((b[0] - a[0]) * (d[1] - a[1]) - (b[1] - a[1]) * (d[0] - a[0])) > 1e-6 * math.dist(a, d):
+            out.append(b)
+    return out + q[-1:]
 
 
 def contorno(c, o, s, g):
@@ -95,6 +101,20 @@ def _conformar(polis):
                     meio.append((t, n))
             novo += [n for _, n in sorted(meio)]
         p[:] = novo
+
+
+def partir(a, b, polis):
+    """Trecho a-b da superfície partido nos vértices dos blocos de solo que caem sobre ele. Uma Line load que passa ao lado de um
+    vértice arredondado fica fora da malha, e o PLAXIS a ignora sem avisar."""
+    L = math.dist(a, b)
+    nos = {}
+    for p in polis:
+        for n in p:
+            t = ((n[0] - a[0]) * (b[0] - a[0]) + (n[1] - a[1]) * (b[1] - a[1])) / L ** 2
+            if -TOL / L < t < 1 + TOL / L and abs((n[0] - a[0]) * (b[1] - a[1]) - (n[1] - a[1]) * (b[0] - a[0])) / L < TOL:
+                nos[n] = t
+    q = sorted(nos, key=nos.get)
+    return list(zip(q, q[1:]))
 
 
 def agua(c, s, xmin, xmax, y0):
@@ -202,7 +222,8 @@ def montar(c, o, g, modelo="MC", ident="muro"):
                     for a, b in zip(r["pts"], r["pts"][1:] + r["pts"][:1]):
                         if abs(a[0] - xa) < TOL and abs(b[0] - xa) < TOL and min(ya, yb) - TOL <= min(a[1], b[1]) and max(a[1], b[1]) <= max(ya, yb) + TOL:
                             apoios.append({"a": a, "b": b, "etapa": r["etapa"]})
-    trechos = [(a, b) for a, b in zip(ter, ter[1:]) if b[0] - a[0] > 1e-6]
+    retas = [(a, b) for a, b in zip(ter, ter[1:]) if b[0] - a[0] > 1e-6]
+    trechos = [t for a, b in retas for t in partir(a, b, polis[1:])]
     qf = c["ff"]["f"] if real else carga_frente(c, s)
     na0, na1 = agua(c, s, xmin, xmax, y0)
     plano = all(abs(y - ter[0][1]) < 1e-9 for _, y in ter)
@@ -218,7 +239,8 @@ def montar(c, o, g, modelo="MC", ident="muro"):
     return {"id": ident, "modelo": modelo, "contorno": [xmin, ymin, xmax, round(max(topo, 0.0), 4)], "muro": pm, "area": muro.area,
             "regioes": regs, "contatos": contatos, "apoios": apoios, "terreno": ter, "y0": y0, "yf": yf, "xf": xf, "frente_real": real,
             "camadas_aterro": [max(y for r in regs if r["etapa"] == k for _, y in r["pts"]) for k in range(n)],
-            "q": c["q"], "trechos_q": trechos if c["q"] > 0 else [], "q_frente": qf, "x_frente": [xmin, xf if real else s["xt"]],
+            "q": c["q"], "trechos_q": trechos if c["q"] > 0 else [], "retas_q": retas if c["q"] > 0 else [], "q_frente": qf, "x_frente": [xmin, xf if real else s["xt"]],
+            "trechos_frente": partir((xmin, yf), (xf if real else s["xt"], yf), polis[1:]) if qf > 0 else [],
             "na_inicial": na0 if na0 and na0[0][1] > ymin else None, "na_final": na1, "plano": plano, "c_min": cmin,
             "solos": solos, "contato": contato, "contato_base": fd["tipo"],
             "concreto": {"gamma": c["gama_muro"], "E": o["E_muro"] * 1e6, "nu": o["nu_muro"]},
@@ -320,7 +342,7 @@ class MuroPlaxis:
             tentar(log, "qy", lambda: definir(log, ln, "qy_start", -q, ("qy_start_ref", "qy")))
             return ln
         cq = [carga(a, b, m["q"]) for a, b in m["trechos_q"]]
-        cf = carga((m["x_frente"][0], m["yf"]), (m["x_frente"][1], m["yf"]), m["q_frente"]) if m["q_frente"] > 0 else None
+        cf = [carga(a, b, m["q_frente"]) for a, b in m["trechos_frente"]]
         ap = {}
         for k in m["apoios"]:
             d = achar(tentar(log, "line displacement", lambda k=k: g.linedispl(k["a"], k["b"]), lambda k=k: g.linedisplacement(k["a"], k["b"])), "Displacement")
@@ -369,8 +391,9 @@ class MuroPlaxis:
             for grupo, rot in ((solos, "solo"), (ifs, "interface"), (ap, "apoio do degrau")):
                 for obj in grupo.get(que, []):
                     ativar(log, g, obj, f, rot)
-            if que == 0 and cf is not None:
-                ativar(log, g, cf, f, "carga na frente")
+            if que == 0:
+                for ln in cf:
+                    ativar(log, g, ln, f, "carga na frente")
             if que == "q":
                 for ln in cq:
                     ativar(log, g, ln, f, "sobrecarga")

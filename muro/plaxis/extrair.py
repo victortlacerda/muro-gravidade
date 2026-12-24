@@ -7,6 +7,7 @@ import json
 import math
 import os
 import time
+from pathlib import Path
 
 from .api import conectar, nome_de, opcional, tentar, valor
 
@@ -69,22 +70,34 @@ def _y_terreno(ter, x):
     return None
 
 
-def curva_msf(L, fase, p):
+def _guardados(passos, pasta):
+    """O Output lista todos os passos, mas só lê os guardados (arquivos data.NNN do projeto)."""
+    tem = {int(q.suffix[1:]) for d in Path(pasta).glob("*.p2dxdat") for q in d.glob("data.*") if q.suffix[1:].isdigit()}
+    return [s for s in passos if int(str(valor(s.Name)).rsplit("_", 1)[1]) in tem] if tem else passos
+
+
+def curva_msf(L, fase, p, pasta):
     """ΣMsf × deslocamento total do topo do muro, nos passos guardados da fase Safety."""
-    tp, out, falhas, t0 = L.tipo("Soil", "Utot"), {"msf": [], "u_mm": []}, 0, time.time()
-    passos = list(fase.Steps)
-    for st in passos:
+    tp, pts, falhas, t0 = L.tipo("Soil", "Utot"), [], 0, time.time()
+    todos = list(fase.Steps)
+    passos = opcional(L.log, "passos guardados", lambda: _guardados(todos, pasta)) or todos
+    # o fim vem primeiro, porque mostra o patamar; os outros vêm espalhados, para a curva ficar inteira se o tempo acabar
+    n = max(len(passos) - 6, 0)
+    for i in [*range(len(passos) - 1, n - 1, -1), *range(0, n, 3), *range(1, n, 3), *range(2, n, 3)]:
+        st = passos[i]
         if falhas >= 5 or time.time() - t0 > 90:
-            L.log.append(f"curva ΣMsf: {len(out['msf'])} de {len(passos)} passos lidos")
+            L.log.append(f"curva ΣMsf: {len(pts)} de {len(passos)} passos lidos")
             break
         try:
             u = float(L.g.getsingleresult(st, tp, p))
-            out["msf"].append(float(valor(st.Reached.SumMsf)))
-            out["u_mm"].append(abs(u) * 1000)
+            if math.isnan(u):
+                raise ValueError("ponto fora do modelo")
+            pts.append((i, float(valor(st.Reached.SumMsf)), abs(u) * 1000))
             falhas = 0
         except Exception:  # noqa: BLE001 - passo não guardado
             falhas += 1
-    return out if len(out["msf"]) > 2 else None
+    pts.sort()
+    return {"msf": [p[1] for p in pts], "u_mm": [p[2] for p in pts]} if len(pts) > 2 else None
 
 
 def imagens(g_o, pasta, log):
@@ -151,7 +164,7 @@ def extrair(g_i, info, senha, pasta, host="localhost"):
     out["interfaces"] = bloco("tensões nas interfaces", lambda: L.interfaces(obra[-1][1], info["nomes"]["interfaces"]))
     seg = [f for n, f in fs if n.endswith("safety")]
     x, y = m["pontos"]["topo"]
-    out["curva_msf"] = bloco("curva ΣMsf", lambda: curva_msf(L, seg[-1], ((x + m["pontos"]["topo_tras"][0]) / 2, y - 0.05)))
+    out["curva_msf"] = bloco("curva ΣMsf", lambda: curva_msf(L, seg[-1], ((x + m["pontos"]["topo_tras"][0]) / 2, y - 0.05), pasta))
     out["imagens"] = bloco("imagens do Output", lambda: imagens(g_o, pasta, log)) or []
     out["log_api"] = log
     with open(os.path.join(pasta, "resultados.json"), "w", encoding="utf-8") as fh:

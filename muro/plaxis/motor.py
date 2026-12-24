@@ -37,7 +37,11 @@ def conectar(o, senha):
     from .api import conectar as con
     try:
         s_i, g_i = con(o["porta"], senha)
-        str(g_i.InitialPhase if hasattr(g_i, "InitialPhase") else g_i)
+        try:
+            str(g_i.Project)
+        except Exception:  # noqa: BLE001 - PLAXIS recém-aberto, sem projeto: o servidor só responde depois do New
+            s_i.new()
+            str(g_i.Project)
         return s_i, g_i
     except ImportError:
         raise ErroConexao(f"Não achei o pacote plxscripting em {o['python']}") from None

@@ -40,7 +40,7 @@ def _desenhar(ax, m, ate=None, q=True, agua=None, malha=True):
         ax.add_patch(plt.Polygon(m["muro"], closed=True, facecolor=CONCRETO, edgecolor="black", lw=1.1, zorder=4))
     H = -m["y0"]
     if q and m["q"] > 0:
-        for (xa, ya), (xb, yb) in m["trechos_q"]:
+        for (xa, ya), (xb, yb) in m["retas_q"]:
             for i in range(max(2, int((xb - xa) / (0.18 * H)) + 1)):
                 x = xa + (xb - xa) * i / max(1, int((xb - xa) / (0.18 * H)))
                 if x <= xb + 1e-9:
