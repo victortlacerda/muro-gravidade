@@ -6,6 +6,7 @@ import math
 from pathlib import Path
 
 from ..croquis import AGUA, CONCRETO, SOLOS, TERRA, _salvar, br, np, plt
+from ..caso import GAMMA_W
 from . import modelo
 
 VERDE, ROXO, LARANJA = "#2e7d32", "#6a1b7a", "#e65100"
@@ -47,7 +48,7 @@ def _desenhar(ax, m, ate=None, q=True, agua=None, malha=True):
                     ax.annotate("", (x, y), (x, y + 0.16 * H), arrowprops=dict(arrowstyle="-|>", color=TERRA, lw=0.7, mutation_scale=6), zorder=6)
     if m["q_frente"] > 0 and (ate is None or ate >= 0):
         a, b = m["x_frente"]
-        for x in np.linspace(max(a, b - 1.6 * H), b - 0.03 * H, 8):
+        for x in np.arange(b - 0.03 * H, a, -0.23 * H):
             ax.annotate("", (x, m["yf"]), (x, m["yf"] + 0.12 * H), arrowprops=dict(arrowstyle="-|>", color=LARANJA, lw=0.7, mutation_scale=6), zorder=6)
     if agua:
         ax.plot(*zip(*agua), color=AGUA, lw=1.1, ls=(0, (6, 3)), zorder=6)
@@ -122,6 +123,7 @@ def deslocamentos(v, arq):
         if k == "u_topo":
             i = max(x, key=lambda i: abs(y[i]))
             _marca(ax, i, y[i], f"{br(y[i], 1)} mm", cor, (-14, 9))
+    ax.margins(x=0.09, y=0.12)
     ax.set_xticks(list(x), [f["nome"].replace("_", "\n", 1) for f in fs], fontsize=7.5)
     _eixos(ax, "", "deslocamento (mm)")
     ax.xaxis.set_major_formatter(plt.FixedFormatter([f["nome"].replace("_", "\n", 1) for f in fs]))
@@ -143,7 +145,7 @@ def recalque(v, arq):
     return _salvar(fig, arq)
 
 
-def contato(v, r, arq):
+def contato(v, r, h1, arq):
     """Tensões lidas nas interfaces: horizontal no tardoz (com a do cálculo manual ao lado) e normal na base."""
     F = v["forcas"]
     if not F or not F.get("base"):
@@ -160,9 +162,13 @@ def contato(v, r, arq):
     pm, zm = [], []
     for p in r["pressoes"]:
         k = math.cos(math.radians(p["alfa"] + p["delta"])) / math.cos(math.radians(p["alfa"]))
-        pm += [p["p0"] * k, p["p1"] * k]
-        zm += [p["z0"], p["z1"]]
-    a1.plot(pm, zm, color="#555", lw=1.2, ls="--", label="cálculo manual, empuxo ativo" + (" no plano da cunha" if r["cunhas"] else ""))
+        zq = sorted({p["z0"], p["z1"]} | ({h1} if p["z0"] < h1 < p["z1"] else set()))
+        for z in zq:                                     # a leitura do PLAXIS é total: soma aqui a água de trás
+            f = (z - p["z0"]) / (p["z1"] - p["z0"]) if p["z1"] > p["z0"] else 0
+            pm.append((p["p0"] + (p["p1"] - p["p0"]) * f) * k + GAMMA_W * max(0.0, z - h1))
+        zm += zq
+    a1.plot(pm, zm, color="#555", lw=1.2, ls="--", label="cálculo manual, empuxo ativo" + (" e água" if zm and max(zm) > h1 else "") + (" no plano da cunha" if r["cunhas"] else ""))
+    a1.margins(x=0.3, y=0.09)
     a1.invert_yaxis()
     _eixos(a1, "tensão horizontal (kPa)", "z (m)")
     _legenda(a1, -0.17, 1)
@@ -173,6 +179,7 @@ def contato(v, r, arq):
     a2.plot(b["s"], b["tau"], color=LARANJA, lw=1.3, label="tensão cisalhante τ")
     if max(b["u"]) > 0.5:
         a2.plot(b["s"], b["u"], color=AGUA, lw=1.3, label="poropressão u")
+    a2.margins(x=0.06, y=0.13)
     a2.set_ylim(bottom=min(0, min(b["sn_ef"])))
     _eixos(a2, "distância do bordo da frente da base (m)", "tensão na base (kPa)")
     _legenda(a2, -0.17, 1)
@@ -201,6 +208,6 @@ def tudo(v, r, c, pasta):
     if v["fases"]:
         out["deslocamentos"] = deslocamentos(v, pasta / f"fig_plaxis_deslocamentos_{k}.png")
         out["recalque"] = recalque(v, pasta / f"fig_plaxis_recalque_{k}.png")
-    out["contato"] = contato(v, r, pasta / f"fig_plaxis_contato_{k}.png")
+    out["contato"] = contato(v, r, c["h1"], pasta / f"fig_plaxis_contato_{k}.png")
     out["msf"] = msf(v, c["FS_g"], pasta / f"fig_plaxis_msf_{k}.png")
     return out

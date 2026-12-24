@@ -232,7 +232,7 @@ def fases(m):
     out = [("F01_muro", "muro", "Constrói o muro sobre o terreno, com a interface da base")]
     n = 2
     for k, y in enumerate(m["camadas_aterro"]):
-        out.append((f"F{n:02d}_aterro_{k + 1}", k, f"Aterro até y = {y:.2f} m".replace(".", ",").replace("-", "−")))
+        out.append((f"F{n:02d}_aterro_{k + 1}", k, f"Aterro até y = {round(y, 2) + 0.0:.2f} m".replace(".", ",").replace("-", "−")))
         n += 1
     if m["trechos_q"]:
         out.append((f"F{n:02d}_sobrecarga", "q", "Sobrecarga q sobre o terreno"))

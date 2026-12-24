@@ -22,6 +22,8 @@ def main():
     ap.add_argument("--porta", type=int, default=8797)
     ap.add_argument("--sem-navegador", action="store_true")
     a = ap.parse_args()
+    if sys.stdout:
+        sys.stdout.reconfigure(errors="replace")   # Σ, γ e φ derrubavam a rodada quando a saída não era UTF-8
     if a.caso:
         from muro import fluxo
         r = fluxo.executar(a.caso, geo5=not a.sem_plaxis, otimizar=a.otimizar, programa="plaxis")

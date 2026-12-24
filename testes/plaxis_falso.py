@@ -3,6 +3,7 @@ import copy
 import sys
 from pathlib import Path
 
+sys.stdout.reconfigure(encoding="utf-8")
 AQUI = Path(__file__).resolve().parent
 sys.path[:0] = [str(AQUI / "fakes"), str(AQUI)]
 from plaxis_forcas import tensoes  # noqa: E402
