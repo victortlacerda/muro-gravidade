@@ -54,6 +54,11 @@ def abrir(exe, porta, senha):
     """Abre o PLAXIS com o servidor de scripts, fora da árvore deste processo: ele continua se o programa fechar."""
     if not Path(exe).exists():
         raise ErroConexao(f"Não achei o PLAXIS em {exe}")
+    r = subprocess.run(["tasklist", "/FI", f"IMAGENAME eq {Path(exe).name}", "/NH"], capture_output=True, text=True, errors="replace",
+                       creationflags=subprocess.CREATE_NO_WINDOW)
+    if Path(exe).name.lower() in r.stdout.lower():      # o PLAXIS 2D só aceita uma cópia aberta
+        raise ErroConexao("Já há um PLAXIS 2D aberto, e ele só aceita um por vez. Use o que está aberto, com a porta e a senha dele "
+                          "(Expert > Configure remote scripting server), ou salve o seu trabalho, feche-o e tente de novo")
     cmd = [exe, f"--AppServerPort={int(porta)}", f"--AppServerPassword={senha}"]
     base = subprocess.DETACHED_PROCESS | subprocess.CREATE_NEW_PROCESS_GROUP
     try:
