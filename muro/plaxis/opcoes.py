@@ -53,7 +53,7 @@ CAMPOS = [
     C("u_max", "Critérios", "Deslocamento horizontal máximo do topo do muro", "mm", None,
       "Conta a partir do início do aterro. Vazio: o deslocamento só é informado.", minimo=0.1),
     C("forcas", "Critérios", "Tombamento, deslizamento e base com as forças do PLAXIS", "", "informam",
-      "Os FS mínimos valem para o empuxo ativo. No PLAXIS o muro está em serviço e o empuxo costuma ser maior que o ativo, então o FS sai menor.",
+      "Os FS mínimos valem para o empuxo ativo. No PLAXIS as forças são as de serviço, com o solo longe da ruptura, e o FS pode sair maior ou menor que o manual.",
       "opcao", [["informam", "só informam"], ["reprovam", "reprovam o muro se não atingirem o mínimo"]]),
     C("porta", "Conexão", "Porta (Remote scripting server)", "", 10000, "A mesma do menu Expert > Configure remote scripting server.", "int", minimo=1),
     C("exe", "Conexão", "Programa PLAXIS 2D Input", "", r"C:\Program Files\Bentley\Plaxis2D\Plaxis2DXInput.exe", "Usado pelo botão Abrir o PLAXIS.", "txt"),

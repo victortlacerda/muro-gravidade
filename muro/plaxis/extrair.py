@@ -26,6 +26,12 @@ def ident(f):
     return str(valor(f.Identification)).split(" [")[0].strip()
 
 
+def _fim(fase):
+    """Último passo da fase. Pedida pela fase, a leitura devolve o passo que estiver carregado no Output, que pode ser outro."""
+    ps = list(fase.Steps)
+    return ps[-1] if ps else fase
+
+
 class Leitor:
     def __init__(self, g_o, log):
         self.g, self.log, self.RT = g_o, log, g_o.ResultTypes
@@ -35,10 +41,12 @@ class Leitor:
         return tentar(self.log, f"{grupo}.{nomes[0]}", *[lambda n=n: getattr(G, n) for n in nomes])
 
     def solo(self, fase, *nomes):
-        return [_lista(self.g.getresults(fase, self.tipo("Soil", n), "node")) for n in nomes]
+        fim = _fim(fase)
+        return [_lista(self.g.getresults(fim, self.tipo("Soil", n), "node")) for n in nomes]
 
     def interfaces(self, fase, nomes):
         """Pontos de tensão de cada interface do modelo, na ordem em que foram criadas."""
+        fase = _fim(fase)
         tipos = {"x": ("X",), "y": ("Y",), "sn": ("InterfaceTotalNormalStress",), "sn_ef": ("InterfaceEffectiveNormalStress",),
                  "tau": ("InterfaceShearStress",)}
         objs = list(self.g.Interfaces)
@@ -92,16 +100,36 @@ def curva_msf(L, fase, p, pasta):
             u = float(L.g.getsingleresult(st, tp, p))
             if math.isnan(u):
                 raise ValueError("ponto fora do modelo")
-            pts.append((i, float(valor(st.Reached.SumMsf)), abs(u) * 1000))
+            pts.append((i, float(valor(st.Reached.SumMsf)), abs(u) * 1000, str(valor(st.Name))))
             falhas = 0
         except Exception:  # noqa: BLE001 - passo não guardado
             falhas += 1
     pts.sort()
-    return {"msf": [p[1] for p in pts], "u_mm": [p[2] for p in pts]} if len(pts) > 2 else None
+    if len(pts) <= 2:
+        return None
+    k = len(pts) - 1                      # início do patamar: daí ao fim, o ΣMsf fica a até 1 % do valor final
+    while k and abs(pts[k - 1][1] / pts[-1][1] - 1) <= 0.01:
+        k -= 1
+    return {"msf": [p[1] for p in pts], "u_mm": [p[2] for p in pts], "patamar": k, "passo_patamar": pts[k][3]}
 
 
-def imagens(g_o, pasta, log):
-    """Desenhos do próprio Output: deslocamentos no fim do muro, do aterro e da obra, e o mecanismo da fase Safety."""
+def _escala(L, plot, passo, rt):
+    """Escala de cores do valor lido neste passo. A automática guarda a de outra fase e deixa a figura em branco ou toda azul."""
+    v = _lista(tentar(L.log, "valores do gráfico", lambda: L.g.getresults(passo, rt, "node", True), lambda: L.g.getresults(passo, rt, "node")))
+    a, b = min(v), max(v)
+    if a > 0 or a >= -1e-3 * b:           # grandeza sem sinal: a escala parte de zero
+        a = 0.0
+    if b < 0 or b <= -1e-3 * a:
+        b = 0.0
+    if b > a:
+        q = plot.LegendSettings
+        q.Autoscale, q.MinValue, q.MaxValue = False, a, b
+
+
+def imagens(L, pasta, passo_patamar=None):
+    """Desenhos do próprio Output: deslocamentos no fim do aterro e da obra, e o mecanismo da fase Safety no início do patamar,
+    porque depois dele o muro anda metros e o desenho perde o sentido."""
+    g_o, log = L.g, L.log
     dest = os.path.join(pasta, "figuras")
     os.makedirs(dest, exist_ok=True)
     plot = opcional(log, "gráfico do Output", lambda: g_o.Plots[-1], lambda: list(g_o.Plots)[0])
@@ -120,10 +148,16 @@ def imagens(g_o, pasta, log):
     for (nome, f), tipos, leg, suf in pedidos:
         arq = os.path.join(dest, f"plaxis_{nome}_{suf}.png")
 
+        passo = _fim(f)
+        if seg and f is seg[-1][1]:
+            passo = next((s for s in f.Steps if str(valor(s.Name)) == passo_patamar), passo)
+
         def um():
             tentar(log, "fase do gráfico", lambda: setattr(plot, "Phase", f), lambda: plot.setproperties("Phase", f))
+            opcional(log, "passo do gráfico", lambda: setattr(plot, "Step", passo))
             rt = tentar(log, f"resultado {suf}", *[lambda n=n: getattr(g_o.ResultTypes.Soil, n) for n in tipos])
             tentar(log, "resultado do gráfico", lambda: setattr(plot, "ResultType", rt), lambda: plot.setproperties("ResultType", rt))
+            opcional(log, "escala de cores", lambda: _escala(L, plot, passo, rt))
             tentar(log, "exportar imagem", lambda: plot.export(arq, 1600, 1000), lambda: plot.export(arq))
             if not os.path.exists(arq):
                 raise RuntimeError("o Output não gravou a imagem")
@@ -165,7 +199,7 @@ def extrair(g_i, info, senha, pasta, host="localhost"):
     seg = [f for n, f in fs if n.endswith("safety")]
     x, y = m["pontos"]["topo"]
     out["curva_msf"] = bloco("curva ΣMsf", lambda: curva_msf(L, seg[-1], ((x + m["pontos"]["topo_tras"][0]) / 2, y - 0.05), pasta))
-    out["imagens"] = bloco("imagens do Output", lambda: imagens(g_o, pasta, log)) or []
+    out["imagens"] = bloco("imagens do Output", lambda: imagens(L, pasta, (out["curva_msf"] or {}).get("passo_patamar"))) or []
     out["log_api"] = log
     with open(os.path.join(pasta, "resultados.json"), "w", encoding="utf-8") as fh:
         json.dump(out, fh, ensure_ascii=False, indent=1)

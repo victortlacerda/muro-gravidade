@@ -61,7 +61,7 @@ def _passos(c, o, m):
     for ident, que, txt in modelo.fases(m):
         ex = "; Reset displacements to zero" if que in (0, "safety") else ""
         ex += "; ativa também a carga na frente" if que == 0 and m["q_frente"] > 0 else ""
-        out.append([f"Add phase: {ident}", f"{'Calculation type = Safety' if que == 'safety' else 'Calculation type = Plastic'}: {txt[0].lower() + txt[1:]}{ex}"])
+        out.append([f"Add phase: {ident}", f"{'Calculation type = Safety' if que == 'safety' else 'Calculation type = Plastic'}: {(txt[0].lower() + txt[1:]).removeprefix('safety: ')}{ex}"])
     return out + [["Calculate", f"Max steps = {m['passos']} nas fases de obra e {m['passos_safety']} na Safety"],
                   ["View calculation results", "Deformations > Total displacements |u|; na Safety, Incremental displacements |Δu|; duplo clique na interface para as tensões"]]
 
@@ -112,6 +112,18 @@ def capitulo(d, c, o, r, g, rods, figs):
         _resultados(d, c, o, r, g, v, fg, len(rods) > 1)
 
 
+def _por_que(r, F, agua):
+    """Diferença entre as forças do PLAXIS e as do cálculo manual, com os números desta rodada."""
+    def mais(a, b):
+        q = 100 * (a / b - 1) if b else 0
+        return "praticamente igual à" if abs(q) < 2 else f"{br(abs(q), 0)} % {'maior' if q > 0 else 'menor'} que a"
+    t = (f"Nesta rodada, a força horizontal na base é {br(F['T'], 1)} kN/m, {mais(F['T'], r['T'])} do cálculo manual ({br(r['T'], 1)} kN/m), "
+         f"e a normal é {br(F['N'], 1)} kN/m, {mais(F['N'], r['N'])} do cálculo manual ({br(r['N'], 1)} kN/m).")
+    if F["N"] > 1.02 * r["N"] and not agua:
+        t += " A normal cresce porque o aterro recalca mais que o muro e o puxa para baixo pelo atrito no tardoz."
+    return t
+
+
 def _resultados(d, c, o, r, g, v, fg, varios):
     d.h(2, "Resultados" + (f" com {opcoes.ROT_MODELO[v['modelo']]}" if varios else ""))
     if v["erro"]:
@@ -141,8 +153,13 @@ def _resultados(d, c, o, r, g, v, fg, varios):
     d.h(3, "Verificações com as forças do PLAXIS")
     d.p("O PLAXIS não calcula FS ao tombamento, ao deslizamento nem da base. As tensões lidas nas interfaces, somadas ao longo do contato, dão as forças no muro; "
         "com elas repetem-se as verificações do cálculo manual, com as mesmas definições. "
-        "As forças são as de serviço: o muro quase não se move e o empuxo costuma ficar acima do ativo, por isso estes FS tendem a ser menores que os do cálculo manual.")
+        "As forças são as de serviço, com o solo ainda longe da ruptura; o ΣMsf, ao contrário, leva solo, contato e base à ruptura ao mesmo tempo.")
+    if not F["instavel"]:
+        d.p(_por_que(r, F, bool(v["m"]["na_final"] or v["m"]["na_inicial"])))
     d.img(fg.get("contato"), "Tensões nas interfaces do tardoz e da base", FONTE)
+    if len(v["m"]["camadas_aterro"]) > 1:
+        d.p("Os picos e zeros do gráfico do tardoz, nas divisas das camadas de aterro, são da montagem em camadas: o topo de cada camada fica sem tensão até a camada de cima entrar. "
+            "As forças somadas já incluem esses pontos.")
     d.tab(["Força", "Fx (kN/m)", "Fz (kN/m)", "M tombamento", "M resistente"],
           [[f["nome"], br(f["Fx"]), br(f["Fz"]), br(f["Mtomb"]), br(f["Mres"])] for f in F["forcas"]],
           "Fx positivo empurra o muro para a frente; Fz positivo é para baixo. Momentos em kN·m/m, em torno do bordo da frente da base.", "Forças no muro lidas no PLAXIS", FONTE)

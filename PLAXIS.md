@@ -29,8 +29,9 @@ O programa cria um projeto novo no PLAXIS: salve antes o que estiver aberto.
 ## Resultado
 
 O muro passa quando o cálculo manual atende a tudo e o ΣMsf da fase Safety atinge o FS global exigido (e o deslocamento do topo, se
-houver limite). FS ao tombamento, ao deslizamento e da base com as forças lidas nas interfaces são informativos por padrão: o muro em
-serviço recebe mais empuxo que o ativo. A soma de peso e contatos é conferida; acima de 5 % do peso do muro, a leitura é recusada.
+houver limite). FS ao tombamento, ao deslizamento e da base com as forças lidas nas interfaces são informativos por padrão: são forças
+de serviço, com o solo longe da ruptura. Nos casos testados elas deram FS maiores que os do cálculo manual, porque o aterro recalca e
+puxa o muro para baixo. A soma de peso e contatos é conferida; acima de 5 % do peso do muro, a leitura é recusada.
 
 ## O que não passa para o PLAXIS
 
@@ -45,4 +46,17 @@ python testes/plaxis_forcas.py        FS pelas interfaces contra o cálculo manu
 python testes/plaxis_falso.py         programa inteiro com um PLAXIS simulado
 ```
 
-**Situação: o PLAXIS real ainda não foi testado.**
+## Conferido no PLAXIS 2D 2024.2 (25/12/2026)
+
+| Caso | ΣMsf | FS manual: deslizamento | FS com as forças do PLAXIS: deslizamento | Sobra de equilíbrio |
+|---|---|---|---|---|
+| Exemplo (forma 3, terreno quebrado, q = 10 kPa) | 1,54 | 1,85 | 2,25 | 0,6 % |
+| Água atrás a 2,5 m, subpressão linear | 1,48 | 1,59 | 2,07 | 1,0 % |
+| O mesmo, Hardening soil | 1,48 | 1,59 | 1,87 | 0,8 % |
+| Solo da frente como apoio | 1,57 | 1,92 | 2,82 | 0,8 % |
+| Degrau vertical no terreno | 1,92 | 2,80 | 3,27 | 0,9 % |
+
+A subpressão lida (20,55 kN/m) é igual à do cálculo manual. O ΣMsf fica abaixo do FS ao deslizamento porque reduz a resistência do
+aterro, do contato e da fundação ao mesmo tempo; o FS manual só compara a força na base com o empuxo. Cada caso leva de 4 a 5 min.
+
+O PLAXIS 2D só aceita uma cópia aberta por vez.

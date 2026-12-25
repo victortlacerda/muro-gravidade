@@ -168,10 +168,9 @@ def verificar(c, m, ifs, manual):
 def _perfil(fs, s_de):
     """Tensões de contato ao longo da base, da frente para trás."""
     out = []
-    for f in fs:
-        L = math.dist(f["A"], f["B"])
-        out.append((s_de((f["A"][0] + f["B"][0]) / 2, (f["A"][1] + f["B"][1]) / 2), f["E"] / L, (f["N"] - f["E"]) / L, abs(f["S"]) / L))
-    out.sort()
+    for f in sorted(fs, key=lambda f: s_de(*f["pN"])):
+        pq = [(s_de(*P), p[1], p[0] - p[1], abs(p[2])) for P, p in zip((f["A"], f["B"]), f["p"])]
+        out += sorted(pq, key=lambda q: q[0])
     return {"s": [o[0] for o in out], "sn_ef": [o[1] for o in out], "u": [o[2] for o in out], "tau": [o[3] for o in out]}
 
 

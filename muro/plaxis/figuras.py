@@ -115,13 +115,15 @@ def fases_(m, arq):
 def deslocamentos(v, arq):
     fs = v["fases"]
     x = range(len(fs))
+    n1 = sum(f["nome"].endswith("_muro") for f in fs)        # a fase do muro não emenda: os deslocamentos zeram no início do aterro
     fig, ax = plt.subplots(figsize=(6.8, 3.4))
     for k, rot, cor, ls in (("u_topo", "topo do muro, horizontal (+ para a frente)", TERRA, "-"), ("u_pe", "pé do muro, horizontal (+ para a frente)", LARANJA, "-"),
                             ("rec_pe", "recalque do pé", AGUA, "--"), ("rec_tras", "recalque do canto de trás", VERDE, "--")):
         y = [f[k] for f in fs]
-        ax.plot(x, y, color=cor, ls=ls, marker=".", lw=1.5, label=rot)
+        ax.plot(x[n1:], y[n1:], color=cor, ls=ls, marker=".", lw=1.5, label=rot)
+        ax.plot(x[:n1], y[:n1], color=cor, ls="none", marker=".")
         if k == "u_topo":
-            i = max(x, key=lambda i: abs(y[i]))
+            i = max(x[n1:] or x, key=lambda i: abs(y[i]))
             _marca(ax, i, y[i], f"{br(y[i], 1)} mm", cor, (-14, 9))
     ax.margins(x=0.09, y=0.12)
     ax.set_xticks(list(x), [f["nome"].replace("_", "\n", 1) for f in fs], fontsize=7.5)
@@ -139,7 +141,8 @@ def recalque(v, arq):
     fig, ax = plt.subplots(figsize=(6.8, 2.9))
     ax.plot(s["x"], y, color=AGUA, lw=1.6)
     i = max(range(len(y)), key=lambda i: abs(y[i]))
-    _marca(ax, s["x"][i], y[i], f"{br(y[i], 1)} mm em x = {br(s['x'][i])} m", AGUA, (8, -12))
+    _marca(ax, s["x"][i], y[i], f"{br(y[i], 1)} mm em x = {br(s['x'][i])} m", AGUA, (-100 if s["x"][i] > (s["x"][0] + s["x"][-1]) / 2 else 8, 12))
+    ax.margins(y=0.14)
     ax.invert_yaxis()
     _eixos(ax, "distância do topo do tardoz (m)", "recalque (mm)")
     return _salvar(fig, arq)
@@ -158,7 +161,7 @@ def contato(v, r, h1, arq):
     a1.plot(ps, zs, color=TERRA, lw=1.5, label="PLAXIS, no tardoz (solo e água)")
     if ps:
         i = max(range(len(ps)), key=lambda i: ps[i])
-        _marca(a1, ps[i], zs[i], f"{br(ps[i], 1)} kPa, z = {br(zs[i])} m", TERRA, (-30, 10))
+        _marca(a1, ps[i], zs[i], f"{br(ps[i], 1)} kPa, z = {br(zs[i])} m", TERRA, (8, -3))
     pm, zm = [], []
     for p in r["pressoes"]:
         k = math.cos(math.radians(p["alfa"] + p["delta"])) / math.cos(math.radians(p["alfa"]))
@@ -168,7 +171,8 @@ def contato(v, r, h1, arq):
             pm.append((p["p0"] + (p["p1"] - p["p0"]) * f) * k + GAMMA_W * max(0.0, z - h1))
         zm += zq
     a1.plot(pm, zm, color="#555", lw=1.2, ls="--", label="cálculo manual, empuxo ativo" + (" e água" if zm and max(zm) > h1 else "") + (" no plano da cunha" if r["cunhas"] else ""))
-    a1.margins(x=0.3, y=0.09)
+    a1.margins(y=0.09)
+    a1.set_xlim(min(0, *ps, *pm) - 0.05 * max(*ps, *pm, 1), 1.75 * max(*ps, *pm, 1))         # folga para o rótulo do máximo
     a1.invert_yaxis()
     _eixos(a1, "tensão horizontal (kPa)", "z (m)")
     _legenda(a1, -0.17, 1)
@@ -192,9 +196,15 @@ def msf(v, exigido, arq):
     if not c:
         return None
     fig, ax = plt.subplots(figsize=(6.4, 3.2))
-    ax.plot(c["u_mm"], c["msf"], color=ROXO, lw=1.6, label="ΣMsf")
+    u, s = c["u_mm"], c["msf"]
+    lim = 6 * u[c["patamar"]] if "patamar" in c else u[-1]         # o resto do patamar é reto e só espremeria a subida da curva
+    n = max(sum(x <= lim for x in u), c.get("patamar", 0) + 1)
+    corta = n < len(u)
+    u, s = u[:n], s[:n]
+    ax.plot(u, s, color=ROXO, lw=1.6, label="ΣMsf" + (f" (o patamar segue até {br(c['u_mm'][-1] / 1000, 1)} m)" if corta else ""))
     ax.axhline(exigido, color=TERRA, lw=1, ls="--", label=f"mínimo exigido = {br(exigido)}")
-    _marca(ax, c["u_mm"][-1], c["msf"][-1], f"FS = {br(v['FS'])}", ROXO, (-52, -16))
+    _marca(ax, u[-1], s[-1], f"FS = {br(v['FS'])}", ROXO, (-14, 9))
+    ax.margins(x=0.07, y=0.13)
     _eixos(ax, "deslocamento total do topo do muro (mm)", "ΣMsf")
     _legenda(ax, -0.2)
     return _salvar(fig, arq)

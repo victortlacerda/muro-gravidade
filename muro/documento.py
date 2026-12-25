@@ -58,6 +58,14 @@ class Documento:
         self.refs = list(itens)
 
 
+CURTA = 14               # até aqui a tabela cabe com folga numa página e não se parte
+
+
+def _texto(linhas):
+    """Tabela de frases (como o passo a passo): alinhada à esquerda, não à direita como as de números."""
+    return any(len(str(c)) > 60 for l in linhas for c in l[1:])
+
+
 def _sem_numero(t):
     """Os títulos são numerados automaticamente: tira a numeração manual ("7.2 Geometria" → "Geometria")."""
     return re.sub(r"^\s*\d+(\.\d+)*\.?\s+", "", t)
@@ -145,6 +153,7 @@ table { border-collapse: collapse; margin: 0 auto; font-size: 10pt; line-height:
 th { border-bottom: 0.8px solid #000; font-weight: bold; padding: 3px 6px; text-align: center; vertical-align: bottom; }
 td { padding: 2px 6px; vertical-align: top; }
 td:first-child, th:first-child { text-align: left; }
+table.txt td { text-align: left; } tr { break-inside: avoid; } table.curta { break-inside: avoid; }
 figure { margin: 0; text-align: center; break-inside: avoid; }
 figure img { max-width: 100%; }
 .eq { display: flex; align-items: center; margin: 0.5em 0; } .eq .c { flex: 1; text-align: center; }
@@ -191,7 +200,7 @@ def para_html(doc: Documento, destino: Path):
             out.append("<ul>" + "".join(f"<li>{_neg_html(e(i))}</li>" for i in b[1]) + "</ul>")
         elif b[0] == "tab":
             _, n, tit, cab, linhas, nota, fonte = b
-            t = f"<p class=ident>Tabela {n} – {e(tit)}</p><table><tr>" + "".join(f"<th>{e(c)}</th>" for c in cab) + "</tr>"
+            t = f"<p class=ident>Tabela {n} – {e(tit)}</p><table class=\"{'txt ' if _texto(linhas) else ''}{'curta' if len(linhas) <= CURTA else ''}\"><tr>" + "".join(f"<th>{e(c)}</th>" for c in cab) + "</tr>"
             for l in linhas:
                 t += "<tr>" + "".join(f"<td>{_neg_html(e(c))}</td>" for c in l) + "</tr>"
             t += "</table>"
@@ -268,7 +277,8 @@ def para_latex(doc: Documento, pasta: Path, nome: str):
         elif b[0] == "tab":
             _, n, tit, cab, linhas, nota, fonte = b
             ncol = len(cab)
-            corpo = (r"\begin{tabular}{l" + "r" * (ncol - 1) + r"}\toprule " + " & ".join(r"\textbf{" + _tex_txt(c) + "}" for c in cab)
+            cols = r"p{0.32\linewidth}p{0.62\linewidth}" if ncol == 2 and _texto(linhas) else "l" + "r" * (ncol - 1)
+            corpo = (r"\begin{tabular}{" + cols + r"}\toprule " + " & ".join(r"\textbf{" + _tex_txt(c) + "}" for c in cab)
                      + r"\\\midrule " + " ".join(" & ".join(_tex_txt(c) for c in l) + r"\\" for l in linhas)
                      + r"\bottomrule\end{tabular}")
             if ncol >= 5:
@@ -497,11 +507,15 @@ def para_docx(doc: Documento, destino: Path, log=print):
             ident.paragraph_format.keep_with_next = True
             tb = d.add_table(rows=1, cols=len(cab))
             tb.alignment = WD_TABLE_ALIGNMENT.CENTER
+            tb.autofit = True
             for c, txt in zip(tb.rows[0].cells, cab):
                 _cel(c, txt, True, Pt(9), Cm)
             for l in linhas:
                 for c, txt in zip(tb.add_row().cells, l):
                     _cel(c, txt, False, Pt(9), Cm)
+            for i, row in enumerate(tb.rows):                 # tabela curta não se parte; na longa, o título das colunas vai com a 1ª linha
+                for q in (q for c in row.cells for q in c.paragraphs):
+                    q.paragraph_format.keep_with_next = i < len(tb.rows) - 1 and (i == 0 or len(linhas) <= CURTA)
             _bordas_abnt(tb, OxmlElement, qn)
             par(f"Fonte: {fonte}.", tam=Pt(10), recuo=False, esp=1.0)
             if nota:
