@@ -95,10 +95,10 @@ def montar(d, op):
             if c["q"] > 0 and b - a > 1e-6:
                 y = lambda x: ay + (by - ay) * (x - ax) / (bx - ax)
                 beta = math.atan2(by - ay, bx - ax)
-                # O ângulo da Distributed Load do Slide é contado a partir do próprio trecho: vertical = 270° + β. A carga é por metro
-                # de trecho; q é por metro na horizontal, como no cálculo manual, então entra q·cos β.
+                # Medido no Slide 6.0 real (26/12/2026): 270° é a vertical também em trecho inclinado, e a carga é por metro de trecho.
+                # q é por metro na horizontal, como no cálculo manual, então entra q·cos β.
                 forcas.append({"x1": round(a, 6), "y1": round(y(a), 6), "x2": round(b, 6), "y2": round(y(b), 6),
-                               "ang": round((270 + math.degrees(beta)) % 360, 6), "q": round(c["q"] * math.cos(beta), 6), "nome": c["nome"]})
+                               "ang": 270.0, "q": round(c["q"] * math.cos(beta), 6), "nome": c["nome"]})
 
     xt, (xr, yr) = d["pe"][0], d["tras"]
     busca = {"tipo": op["superficie"]}

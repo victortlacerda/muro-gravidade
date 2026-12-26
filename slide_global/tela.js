@@ -58,7 +58,7 @@ const SlideGlobal = (() => {
       const d = await pedir(acao);
       pendencias(d.pendencias || []);
       if (d.pendencias) { sai.innerHTML = '<p class="erro">Ainda faltam os dados acima.</p>'; return; }
-      sai.innerHTML = (d.aberto ? '<p class="bom">O modelo está abrindo no Slide. Lá, clique em Analysis, Compute e depois em Interpret.</p>' : d.erro_abrir ? `<p class="erro">${esc(d.erro_abrir)}</p>` : '<p class="bom">Modelo gravado.</p>') +
+      sai.innerHTML = (d.aberto ? '<p class="bom">O modelo está abrindo no Slide. Lá, use Analysis &gt; Compute e depois Analysis &gt; Interpret. O Interpret abre em Ordinary / Fellenius: troque o método na lista do alto da janela.</p>' : d.erro_abrir ? `<p class="erro">${esc(d.erro_abrir)}</p>` : '<p class="bom">Modelo gravado.</p>') +
         d.avisos.map((a) => `<p class="aviso">${esc(a)}</p>`).join("") +
         (d.FS_manual != null ? `<p>Para comparar: o Bishop simplificado do cálculo manual dá FS = <b>${d.FS_manual.toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</b>${d.circular ? "" : ", em superfície circular"}.</p>` : "") +
         `<p class="d cam">Arquivo: ${esc(d.arquivo)}</p><img alt="Modelo enviado ao Slide" src="${d.previa}">`;

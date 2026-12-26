@@ -3,8 +3,13 @@
 Monta o modelo do Slide 6.0 com os dados do projeto e o abre pronto para calcular. A pasta não importa nada do app: cada app
 escreve só um adaptador.
 
-Situação: arquivos conferidos sem abrir o Slide (`testes/slide_global.py` lê cada arquivo e refaz o Bishop simplificado no
-círculo crítico do cálculo manual, com diferença de até 2 %). **Falta o teste no Slide real.**
+Situação: testado no Slide 6.0 real em 26/12/2026.
+
+* 12 modelos calculados (água, água livre na frente, talude com q = 0 e 60 kPa, degrau, fundo inclinado, sobrecarga na frente, busca
+  circular e não circular). No mesmo círculo, o Bishop simplificado do Slide ficou de 0,0 a 0,6 % acima do refeito à parte com os
+  dados do arquivo. Fora dessa conta: a água livre na frente, em que o Slide dá FS 13 % maior porque conta o empuxo dessa água.
+* O botão abriu o modelo na janela do Slide, com materiais, NA, cargas e linha de foco certos, e o cálculo pelo menu funcionou.
+* `testes/slide_global.py` confere os arquivos sem precisar do Slide.
 
 ## Como levar a outro app
 
@@ -55,4 +60,6 @@ analisá-las, escolha "todas" em "Superfícies analisadas".
 * Os nove métodos do Slide 6.0, com GLE/Morgenstern-Price em half-sine; direção da direita para a esquerda.
 * Grid Search com linha de foco sob o canto de trás da base, ou Path Search com Optimize e profundidade mínima.
 * Peso natural acima do NA e saturado abaixo (Saturated Unit Weight).
-* Carga em trecho inclinado: ângulo 270° + β, porque o Slide conta o ângulo a partir do trecho, e valor q·cos β.
+* Carga em trecho inclinado: ângulo 270° (vertical) e valor q·cos β, porque o Slide conta a carga por metro de trecho. Medido no
+  Slide real com q de 56, 60 e 300 kPa em talude de 21,8°: FS igual ao Bishop refeito à parte, até 0,2 %. Com 270° + β, a carga
+  empurra contra o terreno e o FS sai alto demais (1,50 em vez de 1,37).

@@ -48,7 +48,7 @@ def bishop(l, xc, yc, r, x1, x2, n=1500):
             c[k], tg[k] = float(m["c"]), math.tan(math.radians(float(m["phi"])))
     for f in l["cargas"]:
         beta = math.atan2(f["y2"] - f["y1"], f["x2"] - f["x1"])
-        assert abs(math.cos(math.radians(f["ang"]) + 0 - beta)) < 1e-6, "carga não vertical"
+        assert f["ang"] == 270, "carga não vertical"
         k = (x >= f["x1"]) & (x <= f["x2"])
         w[k] += f["q"] / math.cos(beta)
     sen = (x - xc) / r
