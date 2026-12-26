@@ -134,6 +134,11 @@
       <p class="dica" data-prog="geo5">Abre o Sheeting Check e o Gravity Wall no seu computador, preenche tudo, calcula e compara. Não use o teclado nem o mouse enquanto o GEO5 trabalha.</p>
       <label class="linha"><input type="checkbox" id="usar-otim"> Procurar antes a seção de menor área com o otimizador</label>
     </div>
+    <div class="rodar" data-prog="geo5">
+      <h2>Estabilidade global</h2>
+      <button id="slide-global" class="principal">Verificar estabilidade global</button>
+      <p class="dica">Monta o modelo do Slide com a seção, os solos, o nível d'água e as cargas deste projeto e o abre pronto para calcular. Se faltar algum dado, o programa pergunta antes.</p>
+    </div>
     <p id="msg-rodar"></p><div id="arquivos"></div><div id="comparacao"></div><pre id="log" hidden></pre>
   </div>
 </section>
@@ -145,6 +150,6 @@
   <div class="vista"><div class="vista-topo"><b>Resultado do cálculo manual</b><span id="veredito"></span></div><div id="resultado"></div></div>
 </section>
 </main>
-<script src="vista3d.js"></script><script src="app.js"></script>
+<script src="vista3d.js"></script><script src="slide_global.js"></script><script src="app.js"></script>
 </body>
 </html>

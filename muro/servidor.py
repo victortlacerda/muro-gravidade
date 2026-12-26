@@ -10,7 +10,9 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import unquote, urlparse
 
-from . import caso as C, estabilidade, calculo, fluxo, formas, otimizador, terrenos
+import slide_global
+
+from . import caso as C, estabilidade, calculo, fluxo, formas, otimizador, para_slide, terrenos
 
 RAIZ = Path(__file__).resolve().parent.parent
 INTERFACE = RAIZ / "interface"
@@ -125,6 +127,8 @@ class Tratador(BaseHTTPRequestHandler):
             return self._json([{"nome": p.stem, "caso": json.loads(p.read_text(encoding="utf-8"))} for p in sorted((RAIZ / "exemplos").glob("*.json"))])
         if u == "/api/estado":
             return self._json(ESTADO)
+        if u == "/slide_global.js":
+            return self._enviar(slide_global.tela(), TIPOS[".js"])
         if u in ("/", "/index.html"):
             t = (INTERFACE / "index.html").read_text(encoding="utf-8").replace("{{PROGRAMA}}", PROGRAMA["nome"]).replace("{{ID}}", PROGRAMA["id"])
             return self._enviar(t.encode("utf-8"), TIPOS[".html"])
@@ -146,6 +150,8 @@ class Tratador(BaseHTTPRequestHandler):
                 return self._json(resumo(d["caso"]))
             if u == "/api/otimizar":
                 return self._json(otimizador.buscar(C.normalizar(d["caso"])))
+            if u == "/api/slide_global":
+                return self._json(slide_global.atender(d, para_slide, fluxo.RESULTADOS))
             if u == "/api/abrir_plaxis" and PROGRAMA["id"] == "plaxis":
                 from .plaxis import motor
                 try:

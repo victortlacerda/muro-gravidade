@@ -23,6 +23,9 @@ O cálculo manual e a memória funcionam sem o GEO5. A conferência precisa do G
 * **Cálculo manual**: empuxo de Coulomb com cunha de terra, água, subpressão, solo na frente, tombamento, deslizamento,
   tensões na base, capacidade de carga (Vesić), concreto simples (NBR 6118) e estabilidade global (Bishop).
 * **Otimizador**: varia as medidas escolhidas e lista as seções de menor área que passam em tudo.
+* **Verificar estabilidade global** (aba Calcular): monta o modelo do Slide 6.0 com a seção, os solos, o nível d'água e as cargas
+  do projeto e o abre pronto para calcular. O muro entra como Infinite Strength. O que faltar é perguntado antes. O módulo é a
+  pasta `slide_global`, separada do app; veja [slide_global/LEIA.md](slide_global/LEIA.md).
 * **GEO5 confere**: preenche o Gravity Wall, lê o relatório e compara força por força.
 
 ## Conferência com o GEO5
@@ -43,4 +46,5 @@ O cálculo manual e a memória funcionam sem o GEO5. A conferência precisa do G
 python testes/ref_geo5.py
 python testes/ref_lote.py
 python testes/ref_quebrado.py
+python testes/slide_global.py      # modelos do Slide, sem abrir o Slide
 ```

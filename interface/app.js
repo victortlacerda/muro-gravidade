@@ -320,6 +320,8 @@ if (PLX) $("abrir-plaxis").onclick = async () => {
 };
 $("so-memoria").onclick = () => rodar(false); $("com-geo5").onclick = () => rodar(true);
 
+if (!PLX) SlideGlobal.iniciar({ botao: $("slide-global"), caso: () => caso, gravar: (c, mudou) => { if (mudou) abrir(c); else caso.slide = c.slide; } });
+
 // ---------------------------------------------------------------- abas, arquivos, início
 $$("#abas button").forEach((b) => { b.onclick = () => { $$("#abas button").forEach((x) => x.classList.toggle("ativa", x === b)); $$(".aba").forEach((a) => { a.hidden = a.id !== "aba-" + b.dataset.aba; }); if (b.dataset.aba === "otimizador") mostrarForma(); }; });
 $("mais-camada").onclick = () => { document.querySelector("#camadas tbody").append(linhaCamada({ ...caso.camadas.at(-1), nome: `Camada ${caso.camadas.length + 1}` })); lerCamadas(); mudou(); };
